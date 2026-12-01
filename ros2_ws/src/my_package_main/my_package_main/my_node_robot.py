@@ -141,7 +141,7 @@ class RobotNode(Node):
             # Message non conforme
             return
 
-        robot_id = msg.data[0]
+        robot_id = int(msg.data[0])
 
         pose = Pose(ROBOT_RADIUS)
         pose.set_real(
