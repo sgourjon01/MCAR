@@ -23,7 +23,7 @@ class ManagerUI:
         self.manager_node = node
         self.root = tk.Tk()
         self.root.title('Fleet Manager Interface')
-        self.root.geometry('960x580+0+0')
+        self.root.geometry('960x640+0+0')
 
         self.namespace = {"self": node}
         
