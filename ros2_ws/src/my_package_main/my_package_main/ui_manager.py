@@ -8,15 +8,13 @@ import queue
 import tkinter as tk
 from tkinter import ttk
 from std_msgs.msg import Float32MultiArray #A enlever par la suite, sert pour les tests
+import io
+import contextlib
 
 ROBOT_RADIUS = 10 #mm
 PX_PAR_MM = 1.0
 ROBOT_COLORS = ["black","DarkOrchid1","DarkOrange2","DarkSeaGreen3","cyan3"]
 
-def parse_vector(text):
-    """Convertit 'x;y' en (float, float). ValueError si le format est invalide."""
-    x, y = text.split(";")
-    return float(x), float(y)
 
 class ManagerUI:
     """Interface graphique (thread principal)"""
@@ -25,7 +23,9 @@ class ManagerUI:
         self.manager_node = node
         self.root = tk.Tk()
         self.root.title('Fleet Manager Interface')
-        self.root.geometry('960x540+0+0')
+        self.root.geometry('960x580+0+0')
+
+        self.namespace = {"self": node}
         
         self.setup_ui()
         
@@ -84,6 +84,17 @@ class ManagerUI:
 
         # Setup la map des le depart
         self.setup_map_window()
+
+        #interpreter
+        tk.Label(self.root, text="Python Interpreter", font=("Arial", 16, "bold")).pack(pady=10)
+
+        self.entry = tk.Entry(self.root, font=("Consolas", 11), fg="white", bg="black", insertbackground="white")
+        self.entry.pack(fill="x", padx=10)
+        self.entry.bind("<Return>", self.on_enter)
+        self.entry.focus()
+        self.output = tk.Label(self.root, text="", anchor="nw", justify="left", font=("Consolas", 11),
+            bg="black", fg="white", width=80, wraplength=940)
+        self.output.pack(fill="both", expand=True, padx=10, pady=(1, 5))
 
 
     pos = 200
@@ -253,6 +264,48 @@ class ManagerUI:
             self.rbt_lbls[(r.id,3)].config(text=f"({round(r.x)} ; {round(r.y)} ) mm\n{round(r.theta,2)} rad")
             self.rbt_lbls[(r.id,4)].config(text=f"({round(r.vx)} ; {round(r.vy)} ) mm/s\n{round(r.omega,2)} rad/s")
 
+    def _set_entry(self, text):
+        self.entry.delete(0, tk.END)
+        self.entry.insert(0, text)
+        self.entry.icursor(tk.END)
+
+    def on_enter(self, event=None):
+        code = self.entry.get()
+        self._set_entry("")
+        if not code.strip():
+            return
+        text, is_error = self.execute(code)
+        self.output.config(text=code + " : " + text, fg="red" if is_error else "white")
+
+    def execute(self, code):
+        """Retourne (texte, est_erreur)."""
+        # 1. Compilation : d'abord en mode expression, sinon en mode instruction
+        try:
+            try:
+                compiled = compile(code, "<console>", "eval")
+                mode = "eval"
+            except SyntaxError:
+                compiled = compile(code, "<console>", "exec")
+                mode = "exec"
+        except SyntaxError as e:
+            return f"SyntaxError: {e.msg}", True
+
+        # 2. Exécution avec capture de la sortie
+        buffer = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buffer):
+                if mode == "eval":
+                    result = eval(compiled, self.namespace)
+                    if result is not None:
+                        print(repr(result))
+                else:
+                    exec(compiled, self.namespace)
+        except Exception as e:
+            return f"{type(e).__name__}: {e}", True
+
+        # Une seule ligne : les retours à la ligne deviennent " | "
+        text = buffer.getvalue().strip()
+        return text, False
 
     def draw_task(self, task:Task):
         self.canvas.create_line(task.pickup_x * PX_PAR_MM, task.pickup_y * PX_PAR_MM, task.delivery_x * PX_PAR_MM, task.delivery_y * PX_PAR_MM, fill=ROBOT_COLORS[task.robot], tags="task", arrow="last")

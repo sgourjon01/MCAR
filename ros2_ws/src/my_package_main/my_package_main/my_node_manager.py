@@ -3,7 +3,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.executors import MultiThreadedExecutor
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Dict
 from queue import Queue
 from std_msgs.msg import Float32MultiArray, Int32MultiArray
@@ -32,6 +32,9 @@ class RobotInfo:
     vy: float
     omega: float
 
+    def __repr__(self):
+        return f"\nRobot {self.id} : state={RobotState.STR[self.state]!r}, task={self.task}, position=({self.x};{self.y});{self.theta}, velocity=({self.vx};{self.vy});{self.omega}\n"
+
 @dataclass
 class Task:
     """Structure pour les données de tâche à publier"""
@@ -49,6 +52,9 @@ class Task:
     DONE = 3
 
     STR = ["Pending","Assigned","In progress","Done"]
+
+    def __repr__(self):
+        return f"\nTask {self.id} : state={self.STR[self.state]!r}, robot={self.robot}, pickup=({self.pickup_x};{self.pickup_y}), delivery=({self.delivery_x};{self.delivery_y})\n"
 
 
 ##Classe MyManagerNode
