@@ -3,6 +3,7 @@ from rclpy.node import Node
 from std_msgs.msg import Int8MultiArray, Float32MultiArray
 import sys
 import numpy as np
+import threading
 
 from .enum import TaskType
 from .enum import RobotState
@@ -10,6 +11,7 @@ from .enum import Map
 from .theta_star import ThetaStar
 from .orca import ORCA
 from .pose import Pose
+from .node_robot_debugger import debugger_thread
 
 
 ROBOT_RADIUS = 91 # mm (noté r)
@@ -282,13 +284,32 @@ class RobotNode(Node):
 
         return speed_pref
 
+
 def main(args=None):
     robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else "None"
-    
+    debugger = bool(sys.argv[2]) if len(sys.argv) > 2 else False
+
     rclpy.init(args=args)
     node = RobotNode(robot_id)
-    
+
+    if debugger:
+        # Thread debugger
+        gui_thread = threading.Thread(
+            target=debugger_thread,
+            args=(node, ROBOT_RADIUS),
+            daemon=True
+        )
+
+        gui_thread.start()
+
     rclpy.spin(node)
-    
-    node.destroy_node()
-    rclpy.shutdown()
+
+    # arrête le robot si spin sort une exception
+    try:
+        rclpy.spin(node)
+    finally:
+        node.driver.close()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
