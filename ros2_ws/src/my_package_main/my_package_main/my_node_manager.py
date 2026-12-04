@@ -8,6 +8,7 @@ from typing import Dict
 from queue import Queue
 from std_msgs.msg import Float32MultiArray, Int32MultiArray
 from math import floor
+from .enum.task_type import TaskType
 
 from .enum import RobotState
 from .enum import Map
@@ -44,10 +45,10 @@ class Task:
 
     PENDING = 0
     ASSIGNED = 1
-    IN_PROGRESS = 2
+    IN_TRANSPORT = 2
     DONE = 3
 
-    STR_STATE = ["Pending","Assigned","In progress","Done"]
+    STR = ["Pending","Assigned","In progress","Done"]
 
 
 ##Classe MyManagerNode
@@ -66,6 +67,8 @@ class ManagerNode(Node):
 
         self.tasks: Dict[int, Task] = {}
         self.lock = threading.Lock()
+
+        self.auto_tasks = False
         
         # Queue pour communiquer avec l'interface GUI de manière thread-safe
         self.ui_queue = Queue()
@@ -145,12 +148,15 @@ class ManagerNode(Node):
                 
                 if state_rob == RobotState.TASK_DONE:
                     self.tasks[self.robots[id_rob].task].state = Task.DONE
+                    self.publish_ack(id_rob)
                 elif state_rob == RobotState.WAITING:
+                    #if self.auto_tasks:
+                        #create task random
                     next_pending = next((task for task in self.tasks.values() if task.state == Task.PENDING),None,)
                     if next_pending != None:
                         self.assign_task(next_pending.id)
                 elif state_rob == RobotState.TRANSPORTING:
-                    self.tasks[self.robots[id_rob].task].state = Task.IN_PROGRESS
+                    self.tasks[self.robots[id_rob].task].state = Task.IN_TRANSPORT
                 
                 self.ui_queue.put(('state_update', id_rob))
 
@@ -166,12 +172,14 @@ class ManagerNode(Node):
         self.tasks[task_id] = Task(id=task_id, robot=0, state=0, pickup_x=p_x, pickup_y=p_y, delivery_x=d_x, delivery_y=d_y)
 
         self.assign_task(task_id=task_id)
+        self.ui_queue.put(('task_add', task_id))
 
     def assign_task(self, task_id):
         for robot in self.robots.values():
             if robot.state == RobotState.WAITING:
                 self.tasks[task_id].robot = robot.id
                 self.tasks[task_id].state = Task.ASSIGNED
+                robot.task = task_id
                 robot.state = RobotState.SEARCHING_PACKET #à modifier dans le futur pour update quand recoit topic
                 self.publish_task(self.tasks[task_id])
                 return
@@ -182,6 +190,7 @@ class ManagerNode(Node):
             msg = Float32MultiArray()
             msg.data = [
                 float(task.id),
+                float(TaskType.MOVE_PACKET),
                 float(task.pickup_x),
                 float(task.pickup_y),
                 float(task.delivery_x),
@@ -192,6 +201,19 @@ class ManagerNode(Node):
             self.get_logger().debug(f'Task published for robot {task.id}')
         except Exception as e:
             self.get_logger().error(f'Error publishing task: {e}')
+
+    def publish_ack(self, id:int):
+        try:
+            msg = Float32MultiArray()
+            msg.data = [
+                float(id),
+                float(TaskType.ACK)
+            ]
+            
+            self.task_pub.publish(msg)
+            self.get_logger().debug(f'Ack for robot {id}')
+        except Exception as e:
+            self.get_logger().error(f'Error publishing ack: {e}')
 
 def run_ros(manager_node: ManagerNode):
     """Exécute ROS2 dans un thread séparé"""
