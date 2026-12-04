@@ -14,7 +14,7 @@ from .pose import Pose
 from .node_robot_debugger import debugger_thread
 
 
-ROBOT_RADIUS = 91 # mm (noté r)
+ROBOT_RADIUS = 91/2 # mm (noté r)
 ROBOT_MAX_SPEED = 10 # mm/s (vitesse max robot holonome)
 TASK_DONE_TIMEOUT = 5 # s Temps max avant le passage en waiting après un tache terminé
 LOOP_PERIOD = 0.1 # s Période de la boule principal loop
@@ -312,4 +312,3 @@ def main(args=None):
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
-
