@@ -122,6 +122,8 @@ class RobotNode(Node):
 
                 self.set_state(RobotState.SEARCHING_PACKET)
 
+                self.get_logger().info("Ordre de déplacement de colis accepté : "+str(self.packet_pickup_pos)+" -> "+str(self.packet_dropoff_pos))
+
             # Ordre déjà en cours
             else:
                 self.get_logger().info("Un ordre a été reçu alors qu'une tâche est déjà en cours. Ordre ignoré.")
@@ -178,6 +180,7 @@ class RobotNode(Node):
 
             else:
                 # Robot à la position de récupération, déplacement du packet
+                self.waypoints.clear()
                 self.set_state(RobotState.TRANSPORTING)
 
 
@@ -193,6 +196,7 @@ class RobotNode(Node):
 
             else:
                 # Robot à la position de livraison, validation de la tache
+                self.waypoints.clear()
                 self.set_state(RobotState.TASK_DONE)
                 self.task_done_timeout = TASK_DONE_TIMEOUT
 
