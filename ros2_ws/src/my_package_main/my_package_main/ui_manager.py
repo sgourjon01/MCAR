@@ -88,10 +88,39 @@ class ManagerUI:
         #interpreter
         tk.Label(self.root, text="Python Interpreter", font=("Arial", 16, "bold")).pack(pady=10)
 
-        self.entry = tk.Entry(self.root, font=("Consolas", 11), fg="white", bg="black", insertbackground="white")
-        self.entry.pack(fill="x", padx=10)
-        self.entry.bind("<Return>", self.on_enter)
-        self.entry.focus()
+        self.cmd_history = ["n-3", "n-2", "n-1"]
+        self.history_id = len(self.cmd_history)
+
+        def on_up(event=None):
+            if self.history_id <= 0:
+                return
+            self.history_id -= 1
+            self.set_cmd_entry(self.cmd_history[self.history_id])
+
+        def on_down(event=None):
+            self.history_id += 1
+            if self.history_id >= len(self.cmd_history):
+                self.history_id = len(self.cmd_history)
+                self.set_cmd_entry("")
+                return
+            self.set_cmd_entry(self.cmd_history[self.history_id])
+
+        def on_enter(event=None):
+            code = self.cmd_entry.get()
+            self.set_cmd_entry("")
+            self.cmd_history.append(code)
+            self.history_id = len(self.cmd_history)
+            if not code.strip():
+                return
+            text, is_error = self.execute(code)
+            self.output.config(text=code + " = " + text, fg="red" if is_error else "white")
+
+        self.cmd_entry = tk.Entry(self.root, font=("Consolas", 11), fg="white", bg="black", insertbackground="white")
+        self.cmd_entry.pack(fill="x", padx=10)
+        self.cmd_entry.bind("<Return>", on_enter)
+        self.cmd_entry.bind("<Up>", on_up)
+        self.cmd_entry.bind("<Down>", on_down)
+        self.cmd_entry.focus()
         self.output = tk.Label(self.root, text="", anchor="nw", justify="left", font=("Consolas", 11),
             bg="black", fg="white", width=80, wraplength=940)
         self.output.pack(fill="both", expand=True, padx=10, pady=(1, 5))
@@ -264,22 +293,16 @@ class ManagerUI:
             self.rbt_lbls[(r.id,3)].config(text=f"({round(r.x)} ; {round(r.y)} ) mm\n{round(r.theta,2)} rad")
             self.rbt_lbls[(r.id,4)].config(text=f"({round(r.vx)} ; {round(r.vy)} ) mm/s\n{round(r.omega,2)} rad/s")
 
-    def _set_entry(self, text):
-        self.entry.delete(0, tk.END)
-        self.entry.insert(0, text)
-        self.entry.icursor(tk.END)
+    def set_cmd_entry(self, text):
+        self.cmd_entry.delete(0, tk.END)
+        self.cmd_entry.insert(0, text)
+        self.cmd_entry.icursor(tk.END)
 
-    def on_enter(self, event=None):
-        code = self.entry.get()
-        self._set_entry("")
-        if not code.strip():
-            return
-        text, is_error = self.execute(code)
-        self.output.config(text=code + " : " + text, fg="red" if is_error else "white")
-
-    def execute(self, code):
+    def execute(self, code:str):
         """Retourne (texte, est_erreur)."""
         # 1. Compilation : d'abord en mode expression, sinon en mode instruction
+        if code.startswith("."):
+            code = code.replace(".","self.",1)
         try:
             try:
                 compiled = compile(code, "<console>", "eval")
