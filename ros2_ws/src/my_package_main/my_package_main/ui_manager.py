@@ -31,7 +31,7 @@ class ManagerUI:
         self.root.title('Fleet Manager Interface')
         self.root.geometry('960x640+0+0')
 
-        self.namespace = {"self": node}
+        self.namespace = {"self": node, "ui" : self}
         
         self.setup_ui()
         
@@ -45,6 +45,7 @@ class ManagerUI:
         #Menu
         mainmenu = tk.Menu(self.root)
         mainmenu.add_command(label = "Map", command=self.setup_map_window)
+        mainmenu.add_command(label="Refresh", command=self.update_display)
         mainmenu.add_command(label = "Exit", command= self.root.destroy)
         self.root.config(menu = mainmenu)
 
