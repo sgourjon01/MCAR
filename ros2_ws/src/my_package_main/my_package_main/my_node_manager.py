@@ -167,20 +167,30 @@ class ManagerNode(Node):
 
     def create_task(self, p_x:float, p_y:float, d_x:float,d_y:float):
         if obstacle(p_x,p_y) or obstacle(d_x,d_y):
-            self.get_logger().error('Ne peut pas creer la tache, coordonnees incorrectes.')
+            self.get_logger().info('Ne peut pas creer la tache, coordonnees incorrectes.')
             return
 
         task_id = max(self.tasks.keys(), default=-1) + 1
         self.tasks[task_id] = Task(id=task_id, robot=0, state=0, pickup_x=p_x, pickup_y=p_y, delivery_x=d_x, delivery_y=d_y)
 
-        self.assign_task(task_id=task_id)
+        self.assign_task(task_id)
         self.ui_queue.put(('task_add', task_id))
 
-    def assign_task(self, task_id):
-        for robot in self.robots.values():
-            if robot.state == RobotState.WAITING:
-                self.tasks[task_id].robot = robot.id
-                robot.task = task_id
+    def assign_task(self, task_id, robot=-1):
+        if robot >= 1 and robot <= 4:
+            if self.robots[robot].state == RobotState.WAITING:
+                self.tasks[task_id].robot = robot
+                self.robots[robot].task = task_id
+                self.publish_task(task_id)
+                return
+            else:
+                self.get_logger().info(f'Robot {robot} is already doing a task')
+                return
+
+        for r in self.robots.values():
+            if r.state == RobotState.WAITING:
+                self.tasks[task_id].robot = r.id
+                r.task = task_id
                 self.publish_task(task_id)
                 return
 
