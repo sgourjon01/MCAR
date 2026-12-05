@@ -285,7 +285,7 @@ class ManagerUI:
                 self.draw_task(task=task)
 
         for r in robots:
-            self.move_robot(r, r.id)
+            self.move_robot(r)
             self.canvas.itemconfig("c" + str(r.id), outline=RobotState.COLORS[r.state])
             self.canvas.itemconfig("l" + str(r.id), fill=RobotState.COLORS[r.state])
 
@@ -336,12 +336,19 @@ class ManagerUI:
         self.canvas.create_line(mm2px(task.pickup_x), mm2px(task.pickup_y), mm2px(task.delivery_x), mm2px(task.delivery_y), fill=ROBOT_COLORS[task.robot], tags="task", arrow="last")
         self.canvas.create_text(mm2px(task.pickup_x), mm2px(task.pickup_y), text=str(task.id), tags="task", font=("Arial",10,"normal"), fill=ROBOT_COLORS[task.robot], anchor="nw")
     
-    def move_robot(self, robot:RobotInfo, tag:int):
-        self.canvas.moveto("c" + str(tag),mm2px(robot.x - ROBOT_RADIUS), mm2px(robot.y - ROBOT_RADIUS))
-        self.canvas.coords("l"+str(tag), mm2px(robot.x), mm2px(robot.y),
+    def move_robot(self, robot:RobotInfo):
+        self.canvas.moveto("c" + str(robot.id),mm2px(robot.x - ROBOT_RADIUS), mm2px(robot.y - ROBOT_RADIUS))
+        self.canvas.coords("l"+str(robot.id), mm2px(robot.x), mm2px(robot.y),
                         mm2px(robot.x + ROBOT_RADIUS * cos(robot.theta)),
                         mm2px(robot.x + ROBOT_RADIUS * sin(robot.theta)))
-        self.canvas.moveto("t"+str(tag), mm2px(robot.x + ROBOT_RADIUS), mm2px(robot.y + ROBOT_RADIUS))
+        self.canvas.moveto("t"+str(robot.id), mm2px(robot.x + ROBOT_RADIUS), mm2px(robot.y + ROBOT_RADIUS))
+
+    def move_robot_manualy(self, id:int, x:float, y:float, theta:float):
+        self.canvas.moveto("c" + str(id),mm2px(x - ROBOT_RADIUS), mm2px(y - ROBOT_RADIUS))
+        self.canvas.coords("l"+str(id), mm2px(x), mm2px(y),
+                        mm2px(x + ROBOT_RADIUS * cos(theta)),
+                        mm2px(x + ROBOT_RADIUS * sin(theta)))
+        self.canvas.moveto("t"+str(id), mm2px(x + ROBOT_RADIUS), mm2px(y + ROBOT_RADIUS))
 
     def draw_map(self):
         self.canvas.delete("map")
