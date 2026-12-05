@@ -6,7 +6,7 @@ import threading
 from dataclasses import dataclass
 from typing import Dict
 from queue import Queue
-from std_msgs.msg import Float32MultiArray, Int32MultiArray
+from std_msgs.msg import Float32MultiArray, Int8MultiArray
 from math import floor
 from .enum.task_type import TaskType
 
@@ -82,7 +82,7 @@ class ManagerNode(Node):
         )
         
         self.etat_sub = self.create_subscription(
-            Int32MultiArray,
+            Int8MultiArray,
             'robot_state',
             self.state_callback,
             10
@@ -126,7 +126,7 @@ class ManagerNode(Node):
             except (IndexError, ValueError) as e:
                 self.get_logger().error(f'Error parsing depuis pose : {e}')
     
-    def state_callback(self, msg: Int32MultiArray):
+    def state_callback(self, msg: Int8MultiArray):
         """Callback pour le topic etat
         Reçoit: [id, etat]
         """
