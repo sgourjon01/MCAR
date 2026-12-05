@@ -153,11 +153,8 @@ class ManagerUI:
         tk.Checkbutton(map_container, text="Auto create tasks", variable=auto_tasks, command=set_auto_tasks).pack(anchor="w")
 
         ###Obstacles
-        obstacle_size_px = Map.SIZE * PX_PAR_MM
-        for x in range(Map.Y):
-            for y in range(Map.X):
-                if Map.MAP_TABLE[y,x] == 1:
-                    self.canvas.create_rectangle(x*obstacle_size_px, y*obstacle_size_px, (x+1)*obstacle_size_px, (y+1)*obstacle_size_px,outline="black",fill="grey")
+        self.draw_map()
+
 
         ###Robots
         rob_diam_px = 2 * ROBOT_RADIUS * PX_PAR_MM
@@ -264,6 +261,15 @@ class ManagerUI:
                         mm2px(robot.x + ROBOT_RADIUS * cos(robot.theta)),
                         mm2px(robot.x + ROBOT_RADIUS * sin(robot.theta)))
         self.canvas.moveto("t"+str(tag), mm2px(robot.x + ROBOT_RADIUS), mm2px(robot.y + ROBOT_RADIUS))
+
+    def draw_map(self):
+        self.canvas.delete("map")
+        obstacle_size_px = Map.SIZE * PX_PAR_MM
+        for x in range(Map.Y):
+            for y in range(Map.X):
+                if Map.MAP_TABLE[y,x] == 1:
+                    self.canvas.create_rectangle(x*obstacle_size_px, y*obstacle_size_px, (x+1)*obstacle_size_px, (y+1)*obstacle_size_px,outline="black",fill="grey",tags="map")
+        
     
     def process_queue(self):
         """Traite les messages de la queue ROS2"""
