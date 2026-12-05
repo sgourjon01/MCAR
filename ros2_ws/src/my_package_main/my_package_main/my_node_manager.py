@@ -155,6 +155,8 @@ class ManagerNode(Node):
                     next_pending = next((task for task in self.tasks.values() if task.state == Task.PENDING),None,)
                     if next_pending != None:
                         self.assign_task(next_pending.id)
+                elif state_rob == RobotState.SEARCHING_PACKET:
+                    self.tasks[self.robots[id_rob].task].state = Task.ASSIGNED
                 elif state_rob == RobotState.TRANSPORTING:
                     self.tasks[self.robots[id_rob].task].state = Task.IN_TRANSPORT
                 
@@ -178,9 +180,7 @@ class ManagerNode(Node):
         for robot in self.robots.values():
             if robot.state == RobotState.WAITING:
                 self.tasks[task_id].robot = robot.id
-                self.tasks[task_id].state = Task.ASSIGNED
                 robot.task = task_id
-                robot.state = RobotState.SEARCHING_PACKET #à modifier dans le futur pour update quand recoit topic
                 self.publish_task(self.tasks[task_id])
                 return
 
