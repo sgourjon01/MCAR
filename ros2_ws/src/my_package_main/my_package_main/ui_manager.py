@@ -94,8 +94,8 @@ class ManagerUI:
         #interpreter
         tk.Label(self.root, text="Python Interpreter", font=("Arial", 16, "bold")).pack(pady=10)
 
-        self.cmd_history = ["n-3", "n-2", "n-1"]
-        self.history_id = len(self.cmd_history)
+        self.cmd_history = []
+        self.history_id = 0
 
         def on_up(event=None):
             if self.history_id <= 0:
@@ -114,10 +114,10 @@ class ManagerUI:
         def on_enter(event=None):
             code = self.cmd_entry.get()
             self.set_cmd_entry("")
-            self.cmd_history.append(code)
-            self.history_id = len(self.cmd_history)
             if not code.strip():
                 return
+            self.cmd_history.append(code)
+            self.history_id = len(self.cmd_history)
             text, is_error = self.execute(code)
             self.output.config(text=code + " = " + text, fg="red" if is_error else "white")
 
