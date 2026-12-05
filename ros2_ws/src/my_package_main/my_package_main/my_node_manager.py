@@ -200,7 +200,7 @@ class ManagerNode(Node):
                 self.publish_task(task_id)
                 return
 
-    def delete_task(self, task_id):
+    def delete_task(self, task_id:int):
         if task_id not in self.tasks.keys():
             self.get_logger().info(f'Task {task_id} doesnt exist')
             return
