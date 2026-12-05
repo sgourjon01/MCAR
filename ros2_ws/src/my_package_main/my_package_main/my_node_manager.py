@@ -181,24 +181,28 @@ class ManagerNode(Node):
             if robot.state == RobotState.WAITING:
                 self.tasks[task_id].robot = robot.id
                 robot.task = task_id
-                self.publish_task(self.tasks[task_id])
+                self.publish_task(task_id)
                 return
 
-    def publish_task(self, task: Task):
+    def publish_task(self, task:int):
         """Publication tâche sur topic"""
+        if task not in self.tasks.keys():
+            self.get_logger().info(f'Task {task} doesnt exist')
+            return
         try:
+            t = self.tasks[task]
             msg = Float32MultiArray()
             msg.data = [
-                float(task.id),
+                float(self.tasks[task].robot),
                 float(TaskType.MOVE_PACKET),
-                float(task.pickup_x),
-                float(task.pickup_y),
-                float(task.delivery_x),
-                float(task.delivery_y)
+                float(self.tasks[task].pickup_x),
+                float(self.tasks[task].pickup_y),
+                float(self.tasks[task].delivery_x),
+                float(self.tasks[task].delivery_y)
             ]
             
             self.task_pub.publish(msg)
-            self.get_logger().debug(f'Task published for robot {task.id}')
+            self.get_logger().debug(f'Task {task} published for robot {self.tasks[task].robot}')
         except Exception as e:
             self.get_logger().error(f'Error publishing task: {e}')
 
