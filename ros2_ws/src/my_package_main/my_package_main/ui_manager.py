@@ -318,7 +318,7 @@ class ManagerUI:
         # 2. Exécution avec capture de la sortie
         buffer = io.StringIO()
         try:
-            with contextlib.redirect_stdout(buffer):
+            with contextlib.redirect_stdout(buffer), self.manager_node.lock:
                 if mode == "eval":
                     result = eval(compiled, self.namespace)
                     if result is not None:
