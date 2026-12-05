@@ -194,6 +194,19 @@ class ManagerNode(Node):
                 self.publish_task(task_id)
                 return
 
+    def delete_task(self, task_id):
+        if task_id not in self.tasks.keys():
+            self.get_logger().info(f'Task {task_id} doesnt exist')
+            return
+        elif self.tasks[task_id].state != Task.PENDING:
+            self.get_logger().info(f"Task {task_id} already en cours ou done, cannot delete")
+            return
+        else:
+            try:
+                self.tasks.pop(task_id)
+            except KeyError as e:
+                self.get_logger().error(f'Error deleting task: {e}')
+
     def publish_task(self, task:int):
         """Publication tâche sur topic"""
         if task not in self.tasks.keys():
