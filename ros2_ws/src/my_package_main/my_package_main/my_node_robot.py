@@ -283,6 +283,10 @@ class RobotNode(Node):
         if not self.theta_star.has_line_of_sight(pos_to_cell(robot_pos), pos_to_cell(self.waypoints[0])):
             self.__generate_waypoints_to(pos_to_cell(self.waypoints[-1]))
 
+        # nouveau test avant l'application
+        if len(self.waypoints) == 0:
+            return
+
         # Récupération de la vitesse qui nous mène au point
         speed_pref = self.__get_pref_speed(self.waypoints[0])
 
