@@ -67,18 +67,20 @@ class RobotDriver:
         self.send_wheel_speeds(0.0, 0.0)
 
 
-    def set_leds(self, color: tuple):
+    def set_leds(self, is_on: bool):
         """
-        Allume les leds du robot d'une couleur donnée.
+        Allume ou éteins les leds du robot donnée.
         Pre:
-            Un triplet d'entiers (R, V, B) compris entre 0 et 255.
-            (0, 0, 0) éteint les leds.
+            Un booleen 0 (éteind) ou 1 (allumer en blanc).
         """
-        if len(color) != 3 or any(not 0 <= c <= 255 for c in color):
-            raise ValueError(f"Couleur invalide : {color}")
 
-        # TODO, envoyer la couleur aux leds
-        self.__debug(f"Leds : {tuple(int(c) for c in color)}")
+        frame = "0, S, {self.robot_id}, D, {is_on}, \r\n"
+        try:
+            self.serial.write(frame.encode("ascii"))
+        except serial.SerialException as error:
+            self.__warn(f"Échec d'écriture série : {error}")
+        self.__debug(f"Leds : {('allumées' if is_on else 'éteintes')}")
+
 
     def close(self):
         """
