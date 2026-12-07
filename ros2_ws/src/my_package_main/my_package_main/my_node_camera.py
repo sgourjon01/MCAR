@@ -9,21 +9,21 @@ from std_msgs.msg import Float32MultiArray
 # ==============================================================================
 # CONFIGURATION DE LA CAMÉRA ET DES MARQUEURS
 # ==============================================================================
-CAMERA_INDEX = 0        # Index 0 (/dev/video0) validé via CAP_V4L2
+CAMERA_INDEX = 0  # Index 0 (/dev/video0) validé via CAP_V4L2
 FRAME_WIDTH = 1280
 FRAME_HEIGHT = 720
-TARGET_FPS = 30         # Cadence cible (en VM, 10-15 Hz est plus sûr si saturation CPU)
-MAX_DT = 0.5            # Au-delà de 0.5 s d'absence, réinitialise l'historique
-DETECT_SCALE = 0.5      # Facteur de réduction pour detectMarkers (1.0 = pleine résolution)
-REF_ALPHA = 0.10        # Lissage du repère de référence (faible = très stable, ex. 0.05 - 0.2)
-VELOCITY_ALPHA = 0.35   # Lissage des vitesses (0.0 = figé, 1.0 = brut sans filtre)
-POS_ALPHA = 0.4         # Lissage des positions (0.0 = figé, 1.0 = brut sans filtre)
-SHOW_WINDOW = True      # Mettre à False si cv2.imshow fait ramer ou geler la VM
+TARGET_FPS = 30  # Cadence cible (en VM, 10-15 Hz est plus sûr si saturation CPU)
+MAX_DT = 0.5  # Au-delà de 0.5 s d'absence, réinitialise l'historique
+DETECT_SCALE = 1  # Facteur de réduction pour detectMarkers (1.0 = pleine résolution)
+REF_ALPHA = 0.10  # Lissage du repère de référence (faible = très stable, ex. 0.05 - 0.2)
+VELOCITY_ALPHA = 0.35  # Lissage des vitesses (0.0 = figé, 1.0 = brut sans filtre)
+POS_ALPHA = 0.4  # Lissage des positions (0.0 = figé, 1.0 = brut sans filtre)
+SHOW_WINDOW = True  # Mettre à False si cv2.imshow fait ramer ou geler la VM
 WINDOW_NAME = "Camera - Suivi ArUco"
-WHEEL_OFFSET_X = 0.00   # Offset en millimètres dans le repère natif de l'ArUco robot
-WHEEL_OFFSET_Y = 0.00   # Offset en millimètres dans le repère natif de l'ArUco robot
+WHEEL_OFFSET_X = 0.00  # Offset en millimètres dans le repère natif de l'ArUco robot
+WHEEL_OFFSET_Y = 0.00  # Offset en millimètres dans le repère natif de l'ArUco robot
 
-CAMERA_MATRIX = np.array([
+CAMERA_MATRIX = 1 / 3 * np.array([
     [2.28765453e+03, 0.00000000, 1.90488413e+03],
     [0.00000000, 2.29132838e+03, 1.11413392e+03],
     [0.00000000, 0.00000000, 1.00000000]
@@ -34,8 +34,8 @@ DIST_COEFFS = np.array(
     dtype=np.float32
 )
 
-MARKER_SIZE = 93.0      # Taille réelle des marqueurs en millimètres (9.3 cm)
-REFERENCE_ID = 0        # ID de l'ArUco fixe servant d'origine et de plan au plateau
+MARKER_SIZE = 93.0  # Taille réelle des marqueurs en millimètres (9.3 cm)
+REFERENCE_ID = 0  # ID de l'ArUco fixe servant d'origine et de plan au plateau
 
 # Association explicite : {id_aruco: numero_robot}
 ROBOT_MAPPING = {
@@ -65,7 +65,7 @@ class CameraNode(Node):
         self.cap = None
         self.timer = None
         self.history = {}
-        self.ref_state = None   # {'R': np.ndarray, 't': np.ndarray, 'time': float}
+        self.ref_state = None  # {'R': np.ndarray, 't': np.ndarray, 'time': float}
         self._processing = False
         self._window_created = False
 
@@ -84,6 +84,17 @@ class CameraNode(Node):
             cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         except Exception:
             pass
+
+        # Reduire la duréee d'exposition
+        cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
+        cap.set(cv2.CAP_PROP_EXPOSURE, 60)
+        cap.set(cv2.CAP_PROP_GAIN, 150)
+        cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+        self.get_logger().info(
+            "Exposition:" + str(cv2.CAP_PROP_EXPOSURE) +
+            "Auto:" + str(cv2.CAP_PROP_AUTO_EXPOSURE)
+
+        )
         self.cap = cap
 
         actual_w = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -111,10 +122,10 @@ class CameraNode(Node):
         # Modèle 3D d'un marqueur carré dans son propre repère local (Z = 0)
         s = MARKER_SIZE / 2.0
         self.object_points = np.array([
-            [-s,  s, 0.0],  # Coin haut-gauche
-            [ s,  s, 0.0],  # Coin haut-droit
-            [ s, -s, 0.0],  # Coin bas-droit
-            [-s, -s, 0.0]   # Coin bas-gauche
+            [-s, s, 0.0],  # Coin haut-gauche
+            [s, s, 0.0],  # Coin haut-droit
+            [s, -s, 0.0],  # Coin bas-droit
+            [-s, -s, 0.0]  # Coin bas-gauche
         ], dtype=np.float32)
 
         # 3. Démarrage de la boucle périodique ROS 2
@@ -244,8 +255,8 @@ class CameraNode(Node):
             t_ref_raw = ref_data['tvec']
 
             if (
-                self.ref_state is None
-                or (current_time - self.ref_state['time']) > MAX_DT
+                    self.ref_state is None
+                    or (current_time - self.ref_state['time']) > MAX_DT
             ):
                 R_ref = R_ref_raw
                 t_ref = t_ref_raw
@@ -259,13 +270,15 @@ class CameraNode(Node):
                 'time': current_time
             }
 
-            R_ref_T = R_ref.T       # Transpose = inverse pour une matrice de rotation orthogonale
+            R_ref_T = R_ref.T  # Transpose = inverse pour une matrice de rotation orthogonale
             rvec_ref_smooth, _ = cv2.Rodrigues(R_ref)
 
             # Dessine les axes du repère plateau lissé sur ID 0 (+X en rouge, +Y inversé en vert)
             px_ref_o = self._project_to_pixel(t_ref)
-            px_ref_x = self._project_to_pixel(t_ref + R_ref @ np.array([[MARKER_SIZE * 0.75], [0.0], [0.0]], dtype=np.float32))
-            px_ref_y = self._project_to_pixel(t_ref + R_ref @ np.array([[0.0], [-MARKER_SIZE * 0.75], [0.0]], dtype=np.float32))
+            px_ref_x = self._project_to_pixel(
+                t_ref + R_ref @ np.array([[MARKER_SIZE * 0.75], [0.0], [0.0]], dtype=np.float32))
+            px_ref_y = self._project_to_pixel(
+                t_ref + R_ref @ np.array([[0.0], [-MARKER_SIZE * 0.75], [0.0]], dtype=np.float32))
             cv2.arrowedLine(frame, px_ref_o, px_ref_x, (0, 0, 255), 2, tipLength=0.2)
             cv2.arrowedLine(frame, px_ref_o, px_ref_y, (0, 255, 0), 2, tipLength=0.2)
             _ = rvec_ref_smooth
