@@ -340,15 +340,16 @@ class ManagerUI:
         self.canvas.moveto("c" + str(robot.id),mm2px(robot.x - ROBOT_RADIUS), mm2px(robot.y - ROBOT_RADIUS))
         self.canvas.coords("l"+str(robot.id), mm2px(robot.x), mm2px(robot.y),
                         mm2px(robot.x + ROBOT_RADIUS * cos(robot.theta)),
-                        mm2px(robot.x + ROBOT_RADIUS * sin(robot.theta)))
+                        mm2px(robot.y + ROBOT_RADIUS * sin(robot.theta)))
         self.canvas.moveto("t"+str(robot.id), mm2px(robot.x + ROBOT_RADIUS), mm2px(robot.y + ROBOT_RADIUS))
 
     def move_robot_manualy(self, id:int, x:float, y:float, theta:float):
-        self.canvas.moveto("c" + str(id),mm2px(x - ROBOT_RADIUS), mm2px(y - ROBOT_RADIUS))
-        self.canvas.coords("l"+str(id), mm2px(x), mm2px(y),
-                        mm2px(x + ROBOT_RADIUS * cos(theta)),
-                        mm2px(x + ROBOT_RADIUS * sin(theta)))
-        self.canvas.moveto("t"+str(id), mm2px(x + ROBOT_RADIUS), mm2px(y + ROBOT_RADIUS))
+        with self.manager_node.lock:
+            self.manager_node.robots[id].x = x
+            self.manager_node.robots[id].y = y
+            self.manager_node.robots[id].theta = theta
+            r = self.manager_node.robots[id]
+        self.move_robot(r)
 
     def draw_map(self):
         self.canvas.delete("map")
