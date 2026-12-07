@@ -181,6 +181,7 @@ class RobotNode(Node):
             else:
                 # Robot à la position de récupération, déplacement du packet
                 self.waypoints.clear()
+                self.driver.stop()  # sinon le robot continue d'avancer
                 self.set_state(RobotState.TRANSPORTING)
 
 
@@ -197,6 +198,7 @@ class RobotNode(Node):
             else:
                 # Robot à la position de livraison, validation de la tache
                 self.waypoints.clear()
+                self.driver.stop()  # sinon le robot continue d'avancer
                 self.set_state(RobotState.TASK_DONE)
                 self.task_done_timeout = TASK_DONE_TIMEOUT
 
@@ -207,6 +209,9 @@ class RobotNode(Node):
             # Si timeout, passage en waiting
             if self.task_done_timeout <= 0:
                 self.set_state(RobotState.WAITING)
+
+        else:
+            self.driver.stop()  # sinon le robot continue d'avancer
 
     def set_state(self, state):
         """
