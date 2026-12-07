@@ -10,6 +10,7 @@ from tkinter import ttk
 from std_msgs.msg import Float32MultiArray #A enlever par la suite, sert pour les tests
 import io
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 
 ROBOT_RADIUS = 10 #mm
 MAP_WIDTH = 600
@@ -35,6 +36,7 @@ class ManagerUI:
         self.root.geometry('960x640+0+0')
 
         self.namespace = {"self": node, "ui" : self}
+        self.executor = ThreadPoolExecutor(max_workers=1)
         
         self.setup_ui()
         
@@ -186,8 +188,9 @@ class ManagerUI:
         set_task_info_text()
         #
         def submit_task():
-            with self.manager_node.lock:
-                self.manager_node.create_task(p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
+            self.executor.submit(self.manager_node.create_task, p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
+            #with self.manager_node.lock:
+            #self.manager_node.create_task(p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
             pckp[0], pckp[1] = -1, -1
             delv[0], delv[1] = -1, -1
             set_task_info_text()

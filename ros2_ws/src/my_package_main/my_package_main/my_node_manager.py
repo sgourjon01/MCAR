@@ -9,6 +9,7 @@ from queue import Queue
 from std_msgs.msg import Float32MultiArray, Int8MultiArray
 from math import floor
 from .enum.task_type import TaskType
+from time import sleep
 
 from .enum import RobotState
 from .enum import Map
@@ -57,6 +58,7 @@ class Task:
     def __repr__(self):
         return f"\nTask {self.id} : state={self.STR[self.state]!r}, robot={self.robot}, pickup=({self.pickup_x};{self.pickup_y}), delivery=({self.delivery_x};{self.delivery_y})\n"
 
+ASSIGN_DELAY = 0.5
 
 ##Classe MyManagerNode
 class ManagerNode(Node):
@@ -189,6 +191,7 @@ class ManagerNode(Node):
                 self.tasks[task_id].robot = robot
                 self.robots[robot].task = task_id
                 self.publish_task(task_id)
+                self.ui_queue.put(('task_assign', task_id))
                 return
             else:
                 self.get_logger().info(f'Robot {robot} is already doing a task')
@@ -199,7 +202,12 @@ class ManagerNode(Node):
                 self.tasks[task_id].robot = r.id
                 r.task = task_id
                 self.publish_task(task_id)
-                return
+                self.ui_queue.put(('task_assign', task_id))
+                sleep(ASSIGN_DELAY)
+                if r.state != RobotState.WAITING:
+                    return
+        self.tasks[task_id].robot = 0
+        self.ui_queue.put(('task_not_assign', task_id))
 
     def delete_task(self, task_id:int):
         if task_id not in self.tasks.keys():
