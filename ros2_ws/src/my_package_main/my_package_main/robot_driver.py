@@ -9,7 +9,9 @@ moteurs des roues et leds.
 
 import math
 import os
-import serial 
+import serial
+from time import sleep
+from threading import Lock
 
 # Constantes de l'actionneur
 K_PWM = 3 # PWM par mm/s de vitesse de roue
@@ -29,6 +31,7 @@ class RobotDriver:
         self.logger = logger
         # ouverture du port série pour communiquer avec le robot
         self.serial = serial.Serial(PORT_COM, SERIAL_BAUDRATE, timeout=0.1)
+        self.serial_lock = Lock()
 
 
     def send_wheel_speeds(self, v_right: float, v_left: float):
@@ -38,6 +41,7 @@ class RobotDriver:
             Deux flottants, les vitesses des roues droite et gauche en
             mm/s (signées, positives vers l'avant).
         """
+
         # Sécurité : une valeur non finie arrête le robot
         if not (math.isfinite(v_right) and math.isfinite(v_left)):
             self.__warn("Consigne roues non finie, arrêt du robot.")
@@ -53,7 +57,9 @@ class RobotDriver:
         frame = f"0,S,{self.robot_id},M,{pwm_right},{pwm_left},\r\n"
 
         try:
-            self.serial.write(frame.encode("ascii"))
+            with self.serial_lock:
+                self.serial.write(frame.encode("ascii"))
+                sleep(0.05)
         except serial.SerialException as error:
             self.__warn(f"Échec d'écriture série : {error}")
 
@@ -67,25 +73,33 @@ class RobotDriver:
         self.send_wheel_speeds(0.0, 0.0)
 
 
-    def set_leds(self, color: tuple):
+    def set_leds(self, state: int):
         """
-        Allume les leds du robot d'une couleur donnée.
+        Allume les leds du robot de la couleur associé.
         Pre:
-            Un triplet d'entiers (R, V, B) compris entre 0 et 255.
-            (0, 0, 0) éteint les leds.
+            Un entier représentent la couleur des leds.
         """
-        if len(color) != 3 or any(not 0 <= c <= 255 for c in color):
-            raise ValueError(f"Couleur invalide : {color}")
 
-        # TODO, envoyer la couleur aux leds
-        self.__debug(f"Leds : {tuple(int(c) for c in color)}")
+        frame_d = f"0,S,{self.robot_id},D,{state},\r\n"
+        frame_g = f"0,S,{self.robot_id},G,{state},\r\n"
+
+        try:
+            with self.serial_lock:
+                self.serial.write(frame_d.encode("ascii"))
+                sleep(0.05)
+                self.serial.write(frame_g.encode("ascii"))
+                sleep(0.05)
+        except serial.SerialException as error:
+            self.__warn(f"Échec d'écriture série : {error}")
+        self.__debug(f"Leds : "+str(state))
+
 
     def close(self):
         """
         Arrête le robot et libère le port série.
         """
         self.stop()
-        self.set_leds((0, 0, 0))  # éteint les leds
+        self.set_leds(False)  # éteint les leds
         if self.serial is not None:
             self.serial.close()
 

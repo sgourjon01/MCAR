@@ -16,21 +16,21 @@ from .robot_driver import RobotDriver
 
 # Couleur des leds selon l'état du robot
 LED_COLORS = {
-    RobotState.WAITING: (0, 0, 255),
-    RobotState.SEARCHING_PACKET: (255, 165, 0),
-    RobotState.TRANSPORTING: (0, 255, 0),
-    RobotState.TASK_DONE: (255, 255, 255),
+    RobotState.WAITING: 0,
+    RobotState.SEARCHING_PACKET: 2,
+    RobotState.TRANSPORTING: 1,
+    RobotState.TASK_DONE: 3,
 }
 # Led éteinte (couleur RVB)
-LED_OFF = (0, 0, 0)
+LED_OFF = 0
 
-ROBOT_RADIUS = 91/2 # mm (noté r)
-ROBOT_MAX_SPEED = 10 # mm/s (vitesse max robot holonome)
-TASK_DONE_TIMEOUT = 5 # s Temps max avant le passage en waiting après un tache terminé
-LOOP_PERIOD = 0.1 # s Période de la boule principal loop
+ROBOT_RADIUS = 91 / 2  # mm (noté r)
+ROBOT_MAX_SPEED = 10  # mm/s (vitesse max robot holonome)
+TASK_DONE_TIMEOUT = 5  # s Temps max avant le passage en waiting après un tache terminé
+LOOP_PERIOD = 0.1  # s Période de la boule principal loop
 
 
-def pos_to_cell(pos: tuple)->tuple:
+def pos_to_cell(pos: tuple) -> tuple:
     """
     Renvoi l'indice de la cellule de la carte corespondant
     à la position donnée.
@@ -39,9 +39,10 @@ def pos_to_cell(pos: tuple)->tuple:
     Post:
         Couple des indices de la cellule.
     """
-    return int(pos[0]/Map.SIZE), int(pos[1]/Map.SIZE)
+    return int(pos[0] / Map.SIZE), int(pos[1] / Map.SIZE)
 
-def cell_to_pos(cell: tuple)->tuple:
+
+def cell_to_pos(cell: tuple) -> tuple:
     """
     Renvoi la position sur la carte de la cellule donnée.
     Pre:
@@ -49,7 +50,7 @@ def cell_to_pos(cell: tuple)->tuple:
     Post:
         Couple des coordonnées de la position sur la carte.
     """
-    return (cell[0]+0.5)*Map.SIZE, (cell[1]+0.5)*Map.SIZE
+    return (cell[0] + 0.5) * Map.SIZE, (cell[1] + 0.5) * Map.SIZE
 
 
 class RobotNode(Node):
@@ -58,9 +59,9 @@ class RobotNode(Node):
     """
 
     def __init__(self, robot_id: int):
-        super().__init__("Robot_"+str(robot_id))
+        super().__init__("Robot_" + str(robot_id))
         self.robot_id = robot_id
-        self.name = "Robot_"+str(robot_id)
+        self.name = "Robot_" + str(robot_id)
 
         # -- Variables du robot --
 
@@ -69,7 +70,7 @@ class RobotNode(Node):
 
         self.state = RobotState.WAITING
         self.pose = Pose(ROBOT_RADIUS)
-        
+
         self.driver = RobotDriver(self.robot_id, self.get_logger())
         self.driver.set_leds(LED_COLORS[self.state])
 
@@ -83,18 +84,18 @@ class RobotNode(Node):
         # -- Init sub et pub --
 
         # Subscriber task
-        self.task_sub = self.create_subscription(Float32MultiArray,"/robot_task", self.listener_task, 10)
-        
+        self.task_sub = self.create_subscription(Float32MultiArray, "/robot_task", self.listener_task, 10)
+
         # Subscriber pose
-        self.pose_sub = self.create_subscription(Float32MultiArray,"/robot_pose", self.listener_pose, 10)
+        self.pose_sub = self.create_subscription(Float32MultiArray, "/robot_pose", self.listener_pose, 10)
 
         # Publisher state
         self.state_pub = self.create_publisher(Int8MultiArray, "/robot_state", 10)
-        
+
         # -- Main loop --
         self.timer = self.create_timer(LOOP_PERIOD, self.loop)
-        
-        self.get_logger().info("Lancement du noeud pour le robot "+self.name+".")
+
+        self.get_logger().info("Lancement du noeud pour le robot " + self.name + ".")
 
     def listener_task(self, msg):
         """
@@ -122,7 +123,9 @@ class RobotNode(Node):
 
                 self.set_state(RobotState.SEARCHING_PACKET)
 
-                self.get_logger().info("Ordre de déplacement de colis accepté : "+str(self.packet_pickup_pos)+" -> "+str(self.packet_dropoff_pos))
+                self.get_logger().info(
+                    "Ordre de déplacement de colis accepté : " + str(self.packet_pickup_pos) + " -> " + str(
+                        self.packet_dropoff_pos))
 
             # Ordre déjà en cours
             else:
@@ -204,7 +207,7 @@ class RobotNode(Node):
 
         elif self.state == RobotState.TASK_DONE:
             self.task_done_timeout -= LOOP_PERIOD
-            self.driver.stop() # sinon le robot continue d'avancer 
+            self.driver.stop()  # sinon le robot continue d'avancer
 
             # Si timeout, passage en waiting
             if self.task_done_timeout <= 0:
@@ -212,6 +215,7 @@ class RobotNode(Node):
 
         else:
             self.driver.stop()  # sinon le robot continue d'avancer
+            self.driver.set_leds(LED_OFF)
 
     def set_state(self, state):
         """
@@ -219,8 +223,8 @@ class RobotNode(Node):
         """
         # Changement de l'état
         self.state = state
-        
-        # ajuste la couleur des leds selon l'état 
+
+        # ajuste la couleur des leds selon l'état
         self.driver.set_leds(LED_COLORS[state])
 
         # Notification du changement sur le topic robot_state
@@ -234,7 +238,7 @@ class RobotNode(Node):
         msg.data = [self.robot_id, self.state]
         self.state_pub.publish(msg)
 
-    def __is_at_pos(self, pos)->bool:
+    def __is_at_pos(self, pos) -> bool:
         """
         Test si le robot est arrivé à une position donnée.
         Pre :
@@ -243,7 +247,7 @@ class RobotNode(Node):
             Un booléen vrai si le robot est à la position donnée.
         """
         # Utilisation des coordonnées du robot holonome
-        dist = np.sqrt((self.pose.X - pos[0])**2 + (self.pose.Y - pos[1])**2)
+        dist = np.sqrt((self.pose.X - pos[0]) ** 2 + (self.pose.Y - pos[1]) ** 2)
         return dist < ROBOT_RADIUS
 
     def __generate_waypoints_to(self, pos):
@@ -295,8 +299,8 @@ class RobotNode(Node):
 
         # Actionnement des moteurs
         self.__apply_speed(speed)
-        
-    def __get_pref_speed(self, pos)->tuple:
+
+    def __get_pref_speed(self, pos) -> tuple:
         """
         Calcul la vitesse préféré pour aller vers un point donnée.
         Pre:
@@ -305,15 +309,15 @@ class RobotNode(Node):
             Couple des coordonnées de la vitesse calculé.
         """
         robot_pos = (self.pose.X, self.pose.Y)
-        speed_pref = (pos[0]-robot_pos[0], pos[1]-robot_pos[1])
+        speed_pref = (pos[0] - robot_pos[0], pos[1] - robot_pos[1])
 
         # TODO, gestion de l'amplitude
         # Ici vitesse max tout le temps
-        norm = np.sqrt(speed_pref[0]**2 + speed_pref[1]**2)
-        speed_pref = (speed_pref[0]*ROBOT_MAX_SPEED/norm, speed_pref[1]*ROBOT_MAX_SPEED/norm)
+        norm = np.sqrt(speed_pref[0] ** 2 + speed_pref[1] ** 2)
+        speed_pref = (speed_pref[0] * ROBOT_MAX_SPEED / norm, speed_pref[1] * ROBOT_MAX_SPEED / norm)
 
         return speed_pref
-    
+
     def __apply_speed(self, speed: tuple):
         """
         Convertit une vitesse holonome en consigne des roues et l'envoie au driver.
