@@ -3,10 +3,10 @@ import rclpy
 from rclpy.node import Node
 from rclpy.executors import MultiThreadedExecutor
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Dict
 from queue import Queue
-from std_msgs.msg import Float32MultiArray, Int32MultiArray
+from std_msgs.msg import Float32MultiArray, Int8MultiArray
 from math import floor
 from .enum.task_type import TaskType
 
@@ -32,6 +32,9 @@ class RobotInfo:
     vy: float
     omega: float
 
+    def __repr__(self):
+        return f"\nRobot {self.id} : state={RobotState.STR[self.state]!r}, task={self.task}, position=({self.x};{self.y});{self.theta}, velocity=({self.vx};{self.vy});{self.omega}\n"
+
 @dataclass
 class Task:
     """Structure pour les données de tâche à publier"""
@@ -49,6 +52,9 @@ class Task:
     DONE = 3
 
     STR = ["Pending","Assigned","In progress","Done"]
+
+    def __repr__(self):
+        return f"\nTask {self.id} : state={self.STR[self.state]!r}, robot={self.robot}, pickup=({self.pickup_x};{self.pickup_y}), delivery=({self.delivery_x};{self.delivery_y})\n"
 
 
 ##Classe MyManagerNode
@@ -82,7 +88,7 @@ class ManagerNode(Node):
         )
         
         self.etat_sub = self.create_subscription(
-            Int32MultiArray,
+            Int8MultiArray,
             'robot_state',
             self.state_callback,
             10
@@ -126,7 +132,7 @@ class ManagerNode(Node):
             except (IndexError, ValueError) as e:
                 self.get_logger().error(f'Error parsing depuis pose : {e}')
     
-    def state_callback(self, msg: Int32MultiArray):
+    def state_callback(self, msg: Int8MultiArray):
         """Callback pour le topic etat
         Reçoit: [id, etat]
         """
@@ -155,6 +161,8 @@ class ManagerNode(Node):
                     next_pending = next((task for task in self.tasks.values() if task.state == Task.PENDING),None,)
                     if next_pending != None:
                         self.assign_task(next_pending.id)
+                elif state_rob == RobotState.SEARCHING_PACKET:
+                    self.tasks[self.robots[id_rob].task].state = Task.ASSIGNED
                 elif state_rob == RobotState.TRANSPORTING:
                     self.tasks[self.robots[id_rob].task].state = Task.IN_TRANSPORT
                 
@@ -165,40 +173,65 @@ class ManagerNode(Node):
 
     def create_task(self, p_x:float, p_y:float, d_x:float,d_y:float):
         if obstacle(p_x,p_y) or obstacle(d_x,d_y):
-            self.get_logger().error('Ne peut pas creer la tache, coordonnees incorrectes.')
+            self.get_logger().info('Ne peut pas creer la tache, coordonnees incorrectes.')
             return
 
         task_id = max(self.tasks.keys(), default=-1) + 1
         self.tasks[task_id] = Task(id=task_id, robot=0, state=0, pickup_x=p_x, pickup_y=p_y, delivery_x=d_x, delivery_y=d_y)
 
-        self.assign_task(task_id=task_id)
+        self.assign_task(task_id)
         self.ui_queue.put(('task_add', task_id))
 
-    def assign_task(self, task_id):
-        for robot in self.robots.values():
-            if robot.state == RobotState.WAITING:
-                self.tasks[task_id].robot = robot.id
-                self.tasks[task_id].state = Task.ASSIGNED
-                robot.task = task_id
-                robot.state = RobotState.SEARCHING_PACKET #à modifier dans le futur pour update quand recoit topic
-                self.publish_task(self.tasks[task_id])
+    def assign_task(self, task_id, robot=-1):
+        if robot >= 1 and robot <= 4:
+            if self.robots[robot].state == RobotState.WAITING:
+                self.tasks[task_id].robot = robot
+                self.robots[robot].task = task_id
+                self.publish_task(task_id)
+                return
+            else:
+                self.get_logger().info(f'Robot {robot} is already doing a task')
                 return
 
-    def publish_task(self, task: Task):
+        for r in self.robots.values():
+            if r.state == RobotState.WAITING:
+                self.tasks[task_id].robot = r.id
+                r.task = task_id
+                self.publish_task(task_id)
+                return
+
+    def delete_task(self, task_id:int):
+        if task_id not in self.tasks.keys():
+            self.get_logger().info(f'Task {task_id} doesnt exist')
+            return
+        elif self.tasks[task_id].state != Task.PENDING:
+            self.get_logger().info(f"Task {task_id} already en cours ou done, cannot delete")
+            return
+        else:
+            try:
+                self.tasks.pop(task_id)
+            except KeyError as e:
+                self.get_logger().error(f'Error deleting task: {e}')
+
+    def publish_task(self, task:int):
         """Publication tâche sur topic"""
+        if task not in self.tasks.keys():
+            self.get_logger().info(f'Task {task} doesnt exist')
+            return
         try:
+            t = self.tasks[task]
             msg = Float32MultiArray()
             msg.data = [
-                float(task.id),
+                float(self.tasks[task].robot),
                 float(TaskType.MOVE_PACKET),
-                float(task.pickup_x),
-                float(task.pickup_y),
-                float(task.delivery_x),
-                float(task.delivery_y)
+                float(self.tasks[task].pickup_x),
+                float(self.tasks[task].pickup_y),
+                float(self.tasks[task].delivery_x),
+                float(self.tasks[task].delivery_y)
             ]
             
             self.task_pub.publish(msg)
-            self.get_logger().debug(f'Task published for robot {task.id}')
+            self.get_logger().debug(f'Task {task} published for robot {self.tasks[task].robot}')
         except Exception as e:
             self.get_logger().error(f'Error publishing task: {e}')
 

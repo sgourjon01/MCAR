@@ -3,6 +3,7 @@ from rclpy.node import Node
 from std_msgs.msg import Int8MultiArray, Float32MultiArray
 import sys
 import numpy as np
+import threading
 
 from .enum import TaskType
 from .enum import RobotState
@@ -10,6 +11,7 @@ from .enum import Map
 from .theta_star import ThetaStar
 from .orca import ORCA
 from .pose import Pose
+from .node_robot_debugger import debugger_thread
 from .robot_driver import RobotDriver
 
 # Couleur des leds selon l'état du robot
@@ -22,8 +24,7 @@ LED_COLORS = {
 # Led éteinte (couleur RVB)
 LED_OFF = (0, 0, 0)
 
-
-ROBOT_RADIUS = 91 # mm (noté r)
+ROBOT_RADIUS = 91/2 # mm (noté r)
 ROBOT_MAX_SPEED = 10 # mm/s (vitesse max robot holonome)
 TASK_DONE_TIMEOUT = 5 # s Temps max avant le passage en waiting après un tache terminé
 LOOP_PERIOD = 0.1 # s Période de la boule principal loop
@@ -121,6 +122,8 @@ class RobotNode(Node):
 
                 self.set_state(RobotState.SEARCHING_PACKET)
 
+                self.get_logger().info("Ordre de déplacement de colis accepté : "+str(self.packet_pickup_pos)+" -> "+str(self.packet_dropoff_pos))
+
             # Ordre déjà en cours
             else:
                 self.get_logger().info("Un ordre a été reçu alors qu'une tâche est déjà en cours. Ordre ignoré.")
@@ -177,6 +180,7 @@ class RobotNode(Node):
 
             else:
                 # Robot à la position de récupération, déplacement du packet
+                self.waypoints.clear()
                 self.set_state(RobotState.TRANSPORTING)
 
 
@@ -192,6 +196,7 @@ class RobotNode(Node):
 
             else:
                 # Robot à la position de livraison, validation de la tache
+                self.waypoints.clear()
                 self.set_state(RobotState.TASK_DONE)
                 self.task_done_timeout = TASK_DONE_TIMEOUT
 
@@ -309,14 +314,26 @@ class RobotNode(Node):
         v_right, v_left = self.pose.convert_virtual_speed_to_wheel_speeds(speed[0], speed[1])
         self.driver.send_wheel_speeds(v_right, v_left)
 
+
 def main(args=None):
     robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else "None"
-    
+    debugger = bool(sys.argv[2]) if len(sys.argv) > 2 else False
+
     rclpy.init(args=args)
     node = RobotNode(robot_id)
-    
+
+    if debugger:
+        # Thread debugger
+        gui_thread = threading.Thread(
+            target=debugger_thread,
+            args=(node, ROBOT_RADIUS),
+            daemon=True
+        )
+
+        gui_thread.start()
+
     rclpy.spin(node)
-    
+
     # arrête le robot si spin sort une exception
     try:
         rclpy.spin(node)

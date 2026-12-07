@@ -8,15 +8,19 @@ import queue
 import tkinter as tk
 from tkinter import ttk
 from std_msgs.msg import Float32MultiArray #A enlever par la suite, sert pour les tests
+import io
+import contextlib
 
 ROBOT_RADIUS = 10 #mm
-PX_PAR_MM = 1.0
+MAP_WIDTH = 600
+PX_PAR_MM = MAP_WIDTH/float(Map.X*Map.SIZE)
 ROBOT_COLORS = ["black","DarkOrchid1","DarkOrange2","DarkSeaGreen3","cyan3"]
 
-def parse_vector(text):
-    """Convertit 'x;y' en (float, float). ValueError si le format est invalide."""
-    x, y = text.split(";")
-    return float(x), float(y)
+def mm2px(coo:float):
+    return coo * PX_PAR_MM
+
+def px2mm(coo:float):
+    return int(coo/PX_PAR_MM)
 
 class ManagerUI:
     """Interface graphique (thread principal)"""
@@ -25,7 +29,9 @@ class ManagerUI:
         self.manager_node = node
         self.root = tk.Tk()
         self.root.title('Fleet Manager Interface')
-        self.root.geometry('960x540+0+0')
+        self.root.geometry('960x640+0+0')
+
+        self.namespace = {"self": node, "ui" : self}
         
         self.setup_ui()
         
@@ -39,6 +45,7 @@ class ManagerUI:
         #Menu
         mainmenu = tk.Menu(self.root)
         mainmenu.add_command(label = "Map", command=self.setup_map_window)
+        mainmenu.add_command(label="Refresh", command=self.update_display)
         mainmenu.add_command(label = "Exit", command= self.root.destroy)
         self.root.config(menu = mainmenu)
 
@@ -85,6 +92,46 @@ class ManagerUI:
         # Setup la map des le depart
         self.setup_map_window()
 
+        #interpreter
+        tk.Label(self.root, text="Python Interpreter", font=("Arial", 16, "bold")).pack(pady=10)
+
+        self.cmd_history = []
+        self.history_id = 0
+
+        def on_up(event=None):
+            if self.history_id <= 0:
+                return
+            self.history_id -= 1
+            self.set_cmd_entry(self.cmd_history[self.history_id])
+
+        def on_down(event=None):
+            self.history_id += 1
+            if self.history_id >= len(self.cmd_history):
+                self.history_id = len(self.cmd_history)
+                self.set_cmd_entry("")
+                return
+            self.set_cmd_entry(self.cmd_history[self.history_id])
+
+        def on_enter(event=None):
+            code = self.cmd_entry.get()
+            self.set_cmd_entry("")
+            if not code.strip():
+                return
+            self.cmd_history.append(code)
+            self.history_id = len(self.cmd_history)
+            text, is_error = self.execute(code)
+            self.output.config(text=code + " = " + text, fg="red" if is_error else "white")
+
+        self.cmd_entry = tk.Entry(self.root, font=("Consolas", 11), fg="white", bg="black", insertbackground="white")
+        self.cmd_entry.pack(fill="x", padx=10)
+        self.cmd_entry.bind("<Return>", on_enter)
+        self.cmd_entry.bind("<Up>", on_up)
+        self.cmd_entry.bind("<Down>", on_down)
+        self.cmd_entry.focus()
+        self.output = tk.Label(self.root, text="", anchor="nw", justify="left", font=("Consolas", 11),
+            bg="black", fg="white", width=80, wraplength=940)
+        self.output.pack(fill="both", expand=True, padx=10, pady=(1, 5))
+
 
     pos = 200
     rad = 0
@@ -93,17 +140,16 @@ class ManagerUI:
         if (getattr(self, "canvas", None) is not None):
             if self.canvas.winfo_exists():
                 return
-            
         win = tk.Toplevel(self.root)
         win.title("Warehouse Map")
-        win.geometry(str(int(Map.X*Map.SIZE*PX_PAR_MM)+360)+"x"+str(int(Map.Y*Map.SIZE*PX_PAR_MM))+"+960+0")
+        win.geometry(str(MAP_WIDTH+360)+"x"+str(int(MAP_WIDTH*float(Map.Y)/Map.X))+"+960+0")
 
         # Map container
         map_container = tk.Frame(win)
         map_container.pack(side="top", fill="x")
 
         # Map
-        self.canvas = tk.Canvas(map_container, bg="white",width=Map.X*Map.SIZE*PX_PAR_MM,height=Map.Y*Map.SIZE*PX_PAR_MM)
+        self.canvas = tk.Canvas(map_container, bg="white",width=MAP_WIDTH,height=MAP_WIDTH*float(Map.Y)/Map.X)
         self.canvas.pack(side="left")
 
         # Options
@@ -151,13 +197,9 @@ class ManagerUI:
         auto_tasks = tk.BooleanVar(value=False)
         tk.Checkbutton(map_container, text="Auto create tasks", variable=auto_tasks, command=set_auto_tasks).pack(anchor="w")
 
-
         ###Obstacles
-        obstacle_size_px = Map.SIZE * PX_PAR_MM
-        for x in range(Map.Y):
-            for y in range(Map.X):
-                if Map.MAP_TABLE[y,x] == 1:
-                    self.canvas.create_rectangle(x*obstacle_size_px, y*obstacle_size_px, (x+1)*obstacle_size_px, (y+1)*obstacle_size_px,outline="black",fill="grey")
+        self.draw_map()
+
 
         ###Robots
         rob_diam_px = 2 * ROBOT_RADIUS * PX_PAR_MM
@@ -166,10 +208,10 @@ class ManagerUI:
         self.canvas.create_oval(300, 300, 300+rob_diam_px, 300+rob_diam_px, outline=RobotState.COLORS[0], fill=ROBOT_COLORS[3], tags="c3", width=2)
         self.canvas.create_oval(400, 400, 400+rob_diam_px, 400+rob_diam_px, outline=RobotState.COLORS[0], fill=ROBOT_COLORS[4], tags="c4", width=2)
     
-        self.canvas.create_line(100, 100, 100 - ROBOT_RADIUS * PX_PAR_MM, 100 - ROBOT_RADIUS * PX_PAR_MM, fill=RobotState.COLORS[0], tags="l1", width=2)
-        self.canvas.create_line(100, 100, 100 - ROBOT_RADIUS * PX_PAR_MM, 100 - ROBOT_RADIUS * PX_PAR_MM, fill=RobotState.COLORS[0], tags="l2", width=2)
-        self.canvas.create_line(100, 100, 100 - ROBOT_RADIUS * PX_PAR_MM, 100 - ROBOT_RADIUS * PX_PAR_MM, fill=RobotState.COLORS[0], tags="l3", width=2)
-        self.canvas.create_line(100, 100, 100 - ROBOT_RADIUS * PX_PAR_MM, 100 - ROBOT_RADIUS * PX_PAR_MM, fill=RobotState.COLORS[0], tags="l4", width=2)
+        self.canvas.create_line(100, 100, 100 - mm2px(ROBOT_RADIUS), 100 - mm2px(ROBOT_RADIUS), fill=RobotState.COLORS[0], tags="l1", width=2)
+        self.canvas.create_line(100, 100, 100 - mm2px(ROBOT_RADIUS), 100 - mm2px(ROBOT_RADIUS), fill=RobotState.COLORS[0], tags="l2", width=2)
+        self.canvas.create_line(100, 100, 100 - mm2px(ROBOT_RADIUS), 100 - mm2px(ROBOT_RADIUS), fill=RobotState.COLORS[0], tags="l3", width=2)
+        self.canvas.create_line(100, 100, 100 - mm2px(ROBOT_RADIUS), 100 - mm2px(ROBOT_RADIUS), fill=RobotState.COLORS[0], tags="l4", width=2)
 
         self.canvas.create_text(100, 100, text="1", tags="t1", font=("Old English Text MT",13,"bold italic"), fill=ROBOT_COLORS[1])
         self.canvas.create_text(100, 100, text="2", tags="t2", font=("Old English Text MT",13,"bold italic"), fill=ROBOT_COLORS[2])
@@ -207,18 +249,18 @@ class ManagerUI:
         tk.Button(map_container, text="Move robot", command=test_move).pack(anchor="w")
 
         def on_drag_pickup(event):
-            pckp[0], pckp[1] = event.x/PX_PAR_MM, event.y/PX_PAR_MM
+            pckp[0], pckp[1] = px2mm(event.x), px2mm(event.y)
             set_task_info_text()
             if pckp[0] > 0 and delv[0] > 0:
                 self.canvas.delete("tmp_task")
-                self.canvas.create_line(pckp[0] * PX_PAR_MM, pckp[1] * PX_PAR_MM, delv[0] * PX_PAR_MM, delv[1] * PX_PAR_MM, fill="crimson", tags="tmp_task", arrow="last")
+                self.canvas.create_line(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]), fill="crimson", tags="tmp_task", arrow="last")
 
         def on_drag_delivery(event):
-            delv[0], delv[1] = event.x/PX_PAR_MM, event.y/PX_PAR_MM
+            delv[0], delv[1] = px2mm(event.x), px2mm(event.y)
             set_task_info_text()
             if pckp[0] > 0 and delv[0] > 0:
                 self.canvas.delete("tmp_task")
-                self.canvas.create_line(pckp[0] * PX_PAR_MM, pckp[1] * PX_PAR_MM, delv[0] * PX_PAR_MM, delv[1] * PX_PAR_MM, fill="crimson", tags="tmp_task", arrow="last")
+                self.canvas.create_line(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]), fill="crimson", tags="tmp_task", arrow="last")
 
         self.canvas.bind("<Shift-Motion>", on_drag_pickup)
         self.canvas.bind("<Alt-Motion>", on_drag_delivery)
@@ -243,7 +285,7 @@ class ManagerUI:
                 self.draw_task(task=task)
 
         for r in robots:
-            self.move_robot(r, r.id)
+            self.move_robot(r)
             self.canvas.itemconfig("c" + str(r.id), outline=RobotState.COLORS[r.state])
             self.canvas.itemconfig("l" + str(r.id), fill=RobotState.COLORS[r.state])
 
@@ -253,18 +295,70 @@ class ManagerUI:
             self.rbt_lbls[(r.id,3)].config(text=f"({round(r.x)} ; {round(r.y)} ) mm\n{round(r.theta,2)} rad")
             self.rbt_lbls[(r.id,4)].config(text=f"({round(r.vx)} ; {round(r.vy)} ) mm/s\n{round(r.omega,2)} rad/s")
 
+    def set_cmd_entry(self, text):
+        self.cmd_entry.delete(0, tk.END)
+        self.cmd_entry.insert(0, text)
+        self.cmd_entry.icursor(tk.END)
+
+    def execute(self, code:str):
+        """Retourne (texte, est_erreur)."""
+        # 1. Compilation : d'abord en mode expression, sinon en mode instruction
+        if code.startswith("."):
+            code = code.replace(".","self.",1)
+        try:
+            try:
+                compiled = compile(code, "<console>", "eval")
+                mode = "eval"
+            except SyntaxError:
+                compiled = compile(code, "<console>", "exec")
+                mode = "exec"
+        except SyntaxError as e:
+            return f"SyntaxError: {e.msg}", True
+
+        # 2. Exécution avec capture de la sortie
+        buffer = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buffer), (self.manager_node.lock if code.startswith(".") else contextlib.nullcontext()):
+                if mode == "eval":
+                    result = eval(compiled, self.namespace)
+                    if result is not None:
+                        print(repr(result))
+                else:
+                    exec(compiled, self.namespace)
+        except Exception as e:
+            return f"{type(e).__name__}: {e}", True
+
+        # Une seule ligne : les retours à la ligne deviennent " | "
+        text = buffer.getvalue().strip()
+        return text, False
 
     def draw_task(self, task:Task):
-        self.canvas.create_line(task.pickup_x * PX_PAR_MM, task.pickup_y * PX_PAR_MM, task.delivery_x * PX_PAR_MM, task.delivery_y * PX_PAR_MM, fill=ROBOT_COLORS[task.robot], tags="task", arrow="last")
-        self.canvas.create_text(task.pickup_x * PX_PAR_MM, task.pickup_y * PX_PAR_MM, text=str(task.id), tags="task", font=("Arial",10,"normal"), fill=ROBOT_COLORS[task.robot], anchor="nw")
+        self.canvas.create_line(mm2px(task.pickup_x), mm2px(task.pickup_y), mm2px(task.delivery_x), mm2px(task.delivery_y), fill=ROBOT_COLORS[task.robot], tags="task", arrow="last")
+        self.canvas.create_text(mm2px(task.pickup_x), mm2px(task.pickup_y), text=str(task.id), tags="task", font=("Arial",10,"normal"), fill=ROBOT_COLORS[task.robot], anchor="nw")
     
-    def move_robot(self, robot:RobotInfo, tag:int):
-        self.canvas.moveto("c" + str(tag),(robot.x - ROBOT_RADIUS) * PX_PAR_MM, (robot.y - ROBOT_RADIUS) * PX_PAR_MM)
-        self.canvas.coords("l"+str(tag), robot.x * PX_PAR_MM,
-                        robot.x * PX_PAR_MM,
-                        (robot.x + ROBOT_RADIUS * cos(robot.theta)) * PX_PAR_MM,
-                        (robot.x + ROBOT_RADIUS * sin(robot.theta)) * PX_PAR_MM)
-        self.canvas.moveto("t"+str(tag), robot.x + ROBOT_RADIUS, robot.y + ROBOT_RADIUS)
+    def move_robot(self, robot:RobotInfo):
+        self.canvas.moveto("c" + str(robot.id),mm2px(robot.x - ROBOT_RADIUS), mm2px(robot.y - ROBOT_RADIUS))
+        self.canvas.coords("l"+str(robot.id), mm2px(robot.x), mm2px(robot.y),
+                        mm2px(robot.x + ROBOT_RADIUS * cos(robot.theta)),
+                        mm2px(robot.y + ROBOT_RADIUS * sin(robot.theta)))
+        self.canvas.moveto("t"+str(robot.id), mm2px(robot.x + ROBOT_RADIUS), mm2px(robot.y + ROBOT_RADIUS))
+
+    def move_robot_manualy(self, id:int, x:float, y:float, theta:float):
+        with self.manager_node.lock:
+            self.manager_node.robots[id].x = x
+            self.manager_node.robots[id].y = y
+            self.manager_node.robots[id].theta = theta
+            r = self.manager_node.robots[id]
+        self.move_robot(r)
+
+    def draw_map(self):
+        self.canvas.delete("map")
+        obstacle_size_px = Map.SIZE * PX_PAR_MM
+        for x in range(Map.Y):
+            for y in range(Map.X):
+                if Map.MAP_TABLE[y,x] == 1:
+                    self.canvas.create_rectangle(x*obstacle_size_px, y*obstacle_size_px, (x+1)*obstacle_size_px, (y+1)*obstacle_size_px,outline="black",fill="grey",tags="map")
+        
     
     def process_queue(self):
         """Traite les messages de la queue ROS2"""

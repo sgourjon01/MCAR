@@ -12,7 +12,7 @@ La carte est un élément central du projet. Elle permet de représenter l'envir
 La carte est définie directement dans le code, au sein de la classe `Map`.
 
 <div align="center">
-<img src="Illustration_robot_et_carte.png" width="200"/>
+<img src="images/Illustration_robot_et_carte.png" width="200"/>
 </div>
 
 
