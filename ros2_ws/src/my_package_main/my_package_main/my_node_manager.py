@@ -10,6 +10,7 @@ from std_msgs.msg import Float32MultiArray, Int8MultiArray
 from math import floor
 from .enum.task_type import TaskType
 from time import sleep
+from concurrent.futures import ThreadPoolExecutor
 
 from .enum import RobotState
 from .enum import Map
@@ -81,6 +82,8 @@ class ManagerNode(Node):
         
         # Queue pour communiquer avec l'interface GUI de manière thread-safe
         self.ui_queue = Queue()
+        
+        self.pool_executor = ThreadPoolExecutor(max_workers=2)
         
         # Subscriptions
         self.position_sub = self.create_subscription(
@@ -186,6 +189,9 @@ class ManagerNode(Node):
         self.ui_queue.put(('task_add', task_id))
 
     def assign_task(self, task_id, robot=-1):
+        self.pool_executor.submit(self.pooled_assign_task, task_id, robot)
+
+    def pooled_assign_task(self, task_id, robot=-1):
         if robot >= 1 and robot <= 4:
             if self.robots[robot].state == RobotState.WAITING:
                 self.tasks[task_id].robot = robot
@@ -256,6 +262,11 @@ class ManagerNode(Node):
             self.get_logger().debug(f'Ack for robot {id}')
         except Exception as e:
             self.get_logger().error(f'Error publishing ack: {e}')
+
+    def simu_state_callback(self, id:int, state):
+        msg = Int8MultiArray()
+        msg.data = [id, state]
+        self.state_callback(msg)
 
 def run_ros(manager_node: ManagerNode):
     """Exécute ROS2 dans un thread séparé"""
