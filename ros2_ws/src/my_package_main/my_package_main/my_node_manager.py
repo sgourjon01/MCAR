@@ -272,7 +272,7 @@ def main(args=None):
     
     manager_node = ManagerNode()
 
-    manager_node.create_task(200,300,400,400)
+    #manager_node.create_task(200,300,400,400)
 
     ros_thread = threading.Thread(target=lambda: run_ros(manager_node), daemon=True)
     ros_thread.start()
