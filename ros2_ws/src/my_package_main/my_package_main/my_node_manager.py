@@ -52,6 +52,7 @@ class Task:
     DONE = 3
 
     STR = ["Pending","Assigned","In progress","Done"]
+    COLORS = ["red", "gold2", "green", "blue"]
 
     def __repr__(self):
         return f"\nTask {self.id} : state={self.STR[self.state]!r}, robot={self.robot}, pickup=({self.pickup_x};{self.pickup_y}), delivery=({self.delivery_x};{self.delivery_y})\n"
