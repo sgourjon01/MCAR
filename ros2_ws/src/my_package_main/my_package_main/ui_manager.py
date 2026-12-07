@@ -3,13 +3,14 @@ from .my_node_manager import Task, RobotInfo
 from .enum.map import Map
 from .enum.robot_state import RobotState
 
-from math import cos, sin
+from math import cos, sin, sqrt
 import queue
 import tkinter as tk
 from tkinter import ttk
 from std_msgs.msg import Float32MultiArray #A enlever par la suite, sert pour les tests
 import io
 import contextlib
+from concurrent.futures import ThreadPoolExecutor
 
 ROBOT_RADIUS = 10 #mm
 MAP_WIDTH = 600
@@ -22,6 +23,9 @@ def mm2px(coo:float):
 def px2mm(coo:float):
     return int(coo/PX_PAR_MM)
 
+def distance(x_0:float, y_0:float, x_1:float, y_1:float):
+    return px2mm(sqrt((x_1-x_0)**2+(y_1-y_0)**2))
+
 class ManagerUI:
     """Interface graphique (thread principal)"""
     
@@ -32,6 +36,7 @@ class ManagerUI:
         self.root.geometry('960x640+0+0')
 
         self.namespace = {"self": node, "ui" : self}
+        self.executor = ThreadPoolExecutor(max_workers=1)
         
         self.setup_ui()
         
@@ -158,7 +163,7 @@ class ManagerUI:
         tk.Label(map_container, text="\nDisplay", font=("Arial", 12, "bold")).pack(anchor="w")
         self.display_pending = tk.BooleanVar(value=True)
         self.display_assigned = tk.BooleanVar(value=True)
-        self.display_progressing = tk.BooleanVar(value=False)
+        self.display_progressing = tk.BooleanVar(value=True)
         self.display_done = tk.BooleanVar(value=False)
         tk.Checkbutton(map_container, text="Tasks pending", variable=self.display_pending).pack(anchor="w")
         tk.Checkbutton(map_container, text="Tasks being picked up", variable=self.display_assigned).pack(anchor="w")
@@ -183,8 +188,9 @@ class ManagerUI:
         set_task_info_text()
         #
         def submit_task():
-            with self.manager_node.lock:
-                self.manager_node.create_task(p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
+            self.executor.submit(self.manager_node.create_task, p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
+            #with self.manager_node.lock:
+            #self.manager_node.create_task(p_x=pckp[0],p_y=pckp[1],d_x=delv[0],d_y=delv[1])
             pckp[0], pckp[1] = -1, -1
             delv[0], delv[1] = -1, -1
             set_task_info_text()
@@ -254,6 +260,7 @@ class ManagerUI:
             if pckp[0] > 0 and delv[0] > 0:
                 self.canvas.delete("tmp_task")
                 self.canvas.create_line(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]), fill="crimson", tags="tmp_task", arrow="last")
+                self.canvas.create_text(mm2px(pckp[0]), mm2px(pckp[1]), text=f"{distance(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]))}mm", anchor="sw", fill="crimson", tags="tmp_task")
 
         def on_drag_delivery(event):
             delv[0], delv[1] = px2mm(event.x), px2mm(event.y)
@@ -261,6 +268,7 @@ class ManagerUI:
             if pckp[0] > 0 and delv[0] > 0:
                 self.canvas.delete("tmp_task")
                 self.canvas.create_line(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]), fill="crimson", tags="tmp_task", arrow="last")
+                self.canvas.create_text(mm2px(pckp[0]), mm2px(pckp[1]), text=f"{distance(mm2px(pckp[0]), mm2px(pckp[1]), mm2px(delv[0]), mm2px(delv[1]))}mm", anchor="sw", fill="crimson", tags="tmp_task")
 
         self.canvas.bind("<Shift-Motion>", on_drag_pickup)
         self.canvas.bind("<Alt-Motion>", on_drag_delivery)
@@ -334,7 +342,7 @@ class ManagerUI:
 
     def draw_task(self, task:Task):
         self.canvas.create_line(mm2px(task.pickup_x), mm2px(task.pickup_y), mm2px(task.delivery_x), mm2px(task.delivery_y), fill=ROBOT_COLORS[task.robot], tags="task", arrow="last")
-        self.canvas.create_text(mm2px(task.pickup_x), mm2px(task.pickup_y), text=str(task.id), tags="task", font=("Arial",10,"normal"), fill=ROBOT_COLORS[task.robot], anchor="nw")
+        self.canvas.create_text(mm2px(task.pickup_x), mm2px(task.pickup_y), text=str(task.id), tags="task", font=("Arial",10,"normal"), fill=Task.COLORS[task.state], anchor="nw")
     
     def move_robot(self, robot:RobotInfo):
         self.canvas.moveto("c" + str(robot.id),mm2px(robot.x - ROBOT_RADIUS), mm2px(robot.y - ROBOT_RADIUS))
@@ -354,9 +362,9 @@ class ManagerUI:
     def draw_map(self):
         self.canvas.delete("map")
         obstacle_size_px = Map.SIZE * PX_PAR_MM
-        for x in range(Map.Y):
-            for y in range(Map.X):
-                if Map.MAP_TABLE[y,x] == 1:
+        for x in range(Map.X):
+            for y in range(Map.Y):
+                if Map.MAP_TABLE[x,y] == 1:
                     self.canvas.create_rectangle(x*obstacle_size_px, y*obstacle_size_px, (x+1)*obstacle_size_px, (y+1)*obstacle_size_px,outline="black",fill="grey",tags="map")
         
     
