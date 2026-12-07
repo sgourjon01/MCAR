@@ -169,6 +169,7 @@ class RobotNode(Node):
         """
 
         if self.state == RobotState.SEARCHING_PACKET:
+            self.driver.set_leds(0)
             if not self.__is_at_pos(self.packet_pickup_pos):
                 # Robot pas encore à la position de récupération, déplacement
 
@@ -186,6 +187,7 @@ class RobotNode(Node):
 
 
         elif self.state == RobotState.TRANSPORTING:
+            self.driver.set_leds(1)
             if not self.__is_at_pos(self.packet_dropoff_pos):
                 # Robot pas encore à la position de livraison, déplacement
 
@@ -203,15 +205,18 @@ class RobotNode(Node):
                 self.task_done_timeout = TASK_DONE_TIMEOUT
 
         elif self.state == RobotState.TASK_DONE:
+            self.driver.set_leds(0)
             self.task_done_timeout -= LOOP_PERIOD
             self.driver.stop() # sinon le robot continue d'avancer 
 
             # Si timeout, passage en waiting
             if self.task_done_timeout <= 0:
                 self.set_state(RobotState.WAITING)
+                self.driver.set_leds(0)
 
         else:
             self.driver.stop()  # sinon le robot continue d'avancer
+            self.driver.set_leds(0)
 
     def set_state(self, state):
         """
