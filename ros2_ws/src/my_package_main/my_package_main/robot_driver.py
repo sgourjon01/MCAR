@@ -12,7 +12,7 @@ import os
 import serial 
 
 # Constantes de l'actionneur
-K_PWM = 1 # PWM par mm/s de vitesse de roue 
+K_PWM = 3 # PWM par mm/s de vitesse de roue
 PWM_MAX = 100 # PWM maximum en valeur absolue
 SERIAL_BAUDRATE = 115200 # Vitesse du port série (bauds)
 PORT_COM = os.environ['SMARTIES_PORT_COM'] # Port série du robot (ex: /dev/ttyUSB0)
