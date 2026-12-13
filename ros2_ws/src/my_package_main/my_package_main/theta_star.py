@@ -13,6 +13,7 @@ https://ai-winter.github.io/python_motion_planning/latest/index.html
 
 from python_motion_planning.common import Grid, TYPES, Visualizer2D
 from python_motion_planning.path_planner import ThetaStar as TS
+from math import ceil
 
 from .enum import Map
 
@@ -22,11 +23,11 @@ class ThetaStar:
     Classe qui implémente l'algorithme Theta Star.
     """
 
-    def __init__(self):
+    def __init__(self, robot_radius: float):
         self.grid = None
-        self.generate_grid()
+        self.generate_grid(robot_radius)
 
-    def generate_grid(self):
+    def generate_grid(self, robot_radius: float):
         """
         Génère la grille représentant la carte à partir de
         la classe Map.
@@ -42,9 +43,12 @@ class ThetaStar:
                 # else:
                 #     self.grid[x, y] = TYPES.FREE
 
+        # Augmente épaisseur obstacles
+        d = ceil(2*robot_radius / Map.SIZE - 1)
+        self.grid.inflate_obstacles(radius=d)
+
         # Si besoin
-        # map_.fill_boundary_with_obstacles() # Obstacles sur les bords
-        # map_.inflate_obstacles(radius=2) # Augmente épaisseur obstacles
+        # self.grid.fill_boundary_with_obstacles() # Obstacles sur les bords
 
     def compute_waypoints(self, start: tuple, end: tuple)->list:
         """

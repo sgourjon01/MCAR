@@ -1,13 +1,14 @@
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-import math
+import numpy as np
 
 from .enum import Map
 
-def debugger_thread(node, ROBOT_RADIUS):
+def debugger_thread(node, ROBOT_RADIUS, ROBOT_MAX_SPEED):
     plt.ion()
 
     fig, ax = plt.subplots()
+    fig.canvas.manager.set_window_title("Debug Noeud Robot")
 
     # Affichage de la carte en arrière-plan
     rows, cols = Map.X, Map.Y
@@ -53,15 +54,27 @@ def debugger_thread(node, ROBOT_RADIUS):
     # Trait représentant l'orientation
     orientation_line, = ax.plot([], [], 'b-', linewidth=2, zorder=3)
 
+    # Vecteur vitesse
+    velocity_vector = ax.quiver(
+        0, 0, 0, 0,
+        angles='xy',
+        scale_units='xy',
+        scale=1,
+        color='red',
+        zorder=4
+    )
+
     # Points de passages
     waypoints_point, = ax.plot([], [], 'ro--', zorder=3)
 
     ax.set_xlabel("X [mm]")
     ax.set_ylabel("Y [mm]")
-    ax.set_title("Position et orientation du robot "+str(node.robot_id))
+    ax.set_title("Position et orientation du robot " + str(node.robot_id))
     ax.grid()
     ax.invert_yaxis()
     ax.set_aspect('equal', adjustable='box')
+
+    fig_orca = None
 
     while plt.fignum_exists(fig.number):
 
@@ -76,13 +89,23 @@ def debugger_thread(node, ROBOT_RADIUS):
         circle_holonom.center = (X, Y)
 
         # Vecteur d'orientation
-        x_end = x + ROBOT_RADIUS * math.cos(theta)
-        y_end = y + ROBOT_RADIUS * math.sin(theta)
+        x_end = x + ROBOT_RADIUS * np.cos(theta)
+        y_end = y + ROBOT_RADIUS * np.sin(theta)
 
         orientation_line.set_data(
             [x, x_end],
             [y, y_end]
         )
+
+        # Mise à jour du vecteur vitesse
+        X_dot = float(node.pose.X_dot)
+        Y_dot = float(node.pose.Y_dot)
+        
+        speed = np.array((X_dot, Y_dot))
+        speed *= 4*ROBOT_RADIUS / ROBOT_MAX_SPEED
+
+        velocity_vector.set_offsets([[X, Y]])
+        velocity_vector.set_UVC([speed[0]], [speed[1]])
 
         # Points de passages
         x_list = [val[0] for val in node.waypoints]
@@ -93,5 +116,7 @@ def debugger_thread(node, ROBOT_RADIUS):
         fig.canvas.flush_events()
 
         plt.pause(0.05)
+
+        fig_orca = node.orca.show_debug_map(fig_orca)
 
     plt.close(fig)

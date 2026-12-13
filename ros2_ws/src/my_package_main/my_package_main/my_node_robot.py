@@ -65,8 +65,8 @@ class RobotNode(Node):
 
         # -- Variables du robot --
 
-        self.theta_star = ThetaStar()
-        self.orca = ORCA(self.robot_id, ROBOT_RADIUS, ROBOT_MAX_SPEED)
+        self.theta_star = ThetaStar(2*ROBOT_RADIUS)
+        self.orca = ORCA(self.robot_id, 2*ROBOT_RADIUS, ROBOT_MAX_SPEED)
 
         self.state = RobotState.WAITING
         self.pose = Pose(ROBOT_RADIUS)
@@ -329,7 +329,7 @@ class RobotNode(Node):
 
 
 def main(args=None):
-    robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else "None"
+    robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else None
     debugger = bool(sys.argv[2]) if len(sys.argv) > 2 else False
 
     rclpy.init(args=args)
@@ -339,7 +339,7 @@ def main(args=None):
         # Thread debugger
         gui_thread = threading.Thread(
             target=debugger_thread,
-            args=(node, ROBOT_RADIUS),
+            args=(node, ROBOT_RADIUS, ROBOT_MAX_SPEED),
             daemon=True
         )
 
