@@ -339,7 +339,7 @@ def main(args=None):
         # Thread debugger
         gui_thread = threading.Thread(
             target=debugger_thread,
-            args=(node, ROBOT_RADIUS),
+            args=(node, ROBOT_RADIUS, ROBOT_MAX_SPEED),
             daemon=True
         )
 
