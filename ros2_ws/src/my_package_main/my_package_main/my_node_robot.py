@@ -329,7 +329,7 @@ class RobotNode(Node):
 
 
 def main(args=None):
-    robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else "None"
+    robot_id = int(sys.argv[1]) if len(sys.argv) > 1 else None
     debugger = bool(sys.argv[2]) if len(sys.argv) > 2 else False
 
     rclpy.init(args=args)
