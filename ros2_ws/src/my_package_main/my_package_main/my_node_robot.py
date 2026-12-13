@@ -66,7 +66,7 @@ class RobotNode(Node):
         # -- Variables du robot --
 
         self.theta_star = ThetaStar()
-        self.orca = ORCA(self.robot_id, ROBOT_RADIUS, ROBOT_MAX_SPEED)
+        self.orca = ORCA(self.robot_id, 2*ROBOT_RADIUS, ROBOT_MAX_SPEED)
 
         self.state = RobotState.WAITING
         self.pose = Pose(ROBOT_RADIUS)
