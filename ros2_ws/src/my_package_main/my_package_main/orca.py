@@ -239,7 +239,7 @@ class ORCA:
 
         for agent_id in range(num_agents):
             position = simulator.getAgentPosition(agent_id)
-            velocity = simulator.getAgentVelocity(agent_id)
+            velocity = simulator.getAgentVelocity(agent_id) * 2 * self.robot_radius / self.robot_max_speed
 
             objects["circles"][agent_id].center = (
                 position.x_,
