@@ -129,69 +129,142 @@ class ORCA:
 
         return speed_opt.x_, speed_opt.y_
 
-    def show_debug_map(self):
+    def show_debug_map(self, fig=None):
         """
         Affiche les obstacles et les robots présents dans le simulateur.
+        Pre:
+            La figure précédemment crée (None au premier appel)
+        Post:
+            La figure utilisée
         """
         simulator = self.simulator
+
         if simulator is None:
             raise RuntimeError("Le simulateur ORCA n'est pas initialisé.")
 
-        fig, ax = plt.subplots()
-        bounds_x = []
-        bounds_y = []
+        # Premier appel, création de la fenêtre
+        if fig is None:
+            fig, ax = plt.subplots()
+            fig.canvas.manager.set_window_title("Debug ORCA")
 
-        # Les obstacles sont stockés par sommets, chaque sommet pointant vers
-        # le suivant dans son polygone.
-        for vertex_id in range(len(simulator.obstacles_)):
-            vertex = simulator.getObstacleVertex(vertex_id)
-            next_id = simulator.getNextObstacleVertexNo(vertex_id)
-            next_vertex = simulator.getObstacleVertex(next_id)
-            ax.plot(
-                [vertex.x_, next_vertex.x_],
-                [vertex.y_, next_vertex.y_],
-                color="dimgray",
-                linewidth=2,
-                label="Obstacle" if vertex_id == 0 else None,
-            )
-            bounds_x.append(vertex.x_)
-            bounds_y.append(vertex.y_)
+            # Obstacles
+            for vertex_id in range(len(simulator.obstacles_)):
+                vertex = simulator.getObstacleVertex(vertex_id)
+                next_id = simulator.getNextObstacleVertexNo(vertex_id)
+                next_vertex = simulator.getObstacleVertex(next_id)
 
-        for agent_id in range(simulator.getNumAgents()):
-            position = simulator.getAgentPosition(agent_id)
-            velocity = simulator.getAgentVelocity(agent_id)
-            radius = simulator.getAgentRadius(agent_id)
-            ax.add_patch(Circle(
-                (position.x_, position.y_),
-                radius,
+                ax.plot(
+                    [vertex.x_, next_vertex.x_],
+                    [vertex.y_, next_vertex.y_],
+                    color="dimgray",
+                    linewidth=2
+                )
+
+            # Robots
+            circles = []
+            points = []
+            velocities = []
+
+            for agent_id in range(simulator.getNumAgents()):
+                circle = plt.Circle(
+                    (0, 0),
+                    simulator.getAgentRadius(agent_id),
+                    color="tab:blue",
+                    alpha=0.65
+                )
+                ax.add_patch(circle)
+                circles.append(circle)
+
+                point, = ax.plot([], [], ".", color="black", markersize=3)
+                points.append(point)
+
+                velocity = ax.quiver(
+                    0, 0, 0, 0,
+                    angles="xy",
+                    scale_units="xy",
+                    scale=1,
+                    color="tab:red"
+                )
+                velocities.append(velocity)
+
+            ax.set_aspect("equal", adjustable="box")
+            ax.set_xlabel("x (mm)")
+            ax.set_ylabel("y (mm)")
+            ax.invert_yaxis()
+            ax.grid(True, alpha=0.3)
+
+            # Sauvegarde des objets graphiques
+            fig.debug_objects = {
+                "ax": ax,
+                "circles": circles,
+                "points": points,
+                "velocities": velocities
+            }
+
+        # Mise a jour de l'affichage
+
+        objects = fig.debug_objects
+        ax = objects["ax"]
+
+        # Ajout des objets graphiques des nouveaux robots
+        num_agents = simulator.getNumAgents()
+        while len(objects["circles"]) < num_agents:
+            agent_id = len(objects["circles"])
+
+            circle = plt.Circle(
+                (0, 0),
+                simulator.getAgentRadius(agent_id),
                 color="tab:blue",
-                alpha=0.65,
-                label="Robot" if agent_id == 0 else None,
-            ))
-            ax.plot(position.x_, position.y_, ".", color="black", markersize=3)
-            ax.quiver(
-                position.x_, position.y_, velocity.x_, velocity.y_,
+                alpha=0.65
+            )
+            ax.add_patch(circle)
+            objects["circles"].append(circle)
+
+            point, = ax.plot(
+                [], [],
+                ".",
+                color="black",
+                markersize=3
+            )
+            objects["points"].append(point)
+
+            velocity = ax.quiver(
+                0, 0, 0, 0,
                 angles="xy",
                 scale_units="xy",
                 scale=1,
-                color="tab:red",
-                width=0.004,
-                label="Vitesse" if agent_id == 0 else None,
+                color="tab:red"
             )
-            bounds_x.extend((position.x_ - radius, position.x_ + radius))
-            bounds_y.extend((position.y_ - radius, position.y_ + radius))
+            objects["velocities"].append(velocity)
 
-        if bounds_x and bounds_y:
-            margin = max(max(bounds_x) - min(bounds_x), max(bounds_y) - min(bounds_y)) * 0.05
-            margin = max(margin, 1.0)
-            ax.set_xlim(min(bounds_x) - margin, max(bounds_x) + margin)
-            ax.set_ylim(min(bounds_y) - margin, max(bounds_y) + margin)
+        for agent_id in range(num_agents):
+            position = simulator.getAgentPosition(agent_id)
+            velocity = simulator.getAgentVelocity(agent_id)
 
-        ax.set_aspect("equal", adjustable="box")
-        ax.set_xlabel("x (mm)")
-        ax.set_ylabel("y (mm)")
-        ax.set_title(f"État du simulateur ORCA (t={simulator.getGlobalTime():.2f} s)")
-        # if simulator.obstacles_ or simulator.getNumAgents():
-        #     ax.legend()
-        ax.grid(True, alpha=0.3)
-        plt.show()
+            objects["circles"][agent_id].center = (
+                position.x_,
+                position.y_
+            )
+
+            objects["points"][agent_id].set_data(
+                [position.x_],
+                [position.y_]
+            )
+
+            objects["velocities"][agent_id].set_offsets([
+                [position.x_, position.y_]
+            ])
+
+            objects["velocities"][agent_id].set_UVC(
+                [velocity.x_],
+                [velocity.y_]
+            )
+
+        ax.set_title(
+            f"État du simulateur ORCA "
+            f"(t={simulator.getGlobalTime():.2f} s)"
+        )
+
+        fig.canvas.draw_idle()
+
+        return fig

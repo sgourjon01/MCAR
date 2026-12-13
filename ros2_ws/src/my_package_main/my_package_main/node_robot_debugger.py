@@ -8,6 +8,7 @@ def debugger_thread(node, ROBOT_RADIUS):
     plt.ion()
 
     fig, ax = plt.subplots()
+    fig.canvas.manager.set_window_title("Debug Noeud Robot")
 
     # Affichage de la carte en arrière-plan
     rows, cols = Map.X, Map.Y
@@ -63,6 +64,8 @@ def debugger_thread(node, ROBOT_RADIUS):
     ax.invert_yaxis()
     ax.set_aspect('equal', adjustable='box')
 
+    fig_orca = None
+
     while plt.fignum_exists(fig.number):
 
         x = float(node.pose.x)
@@ -93,5 +96,7 @@ def debugger_thread(node, ROBOT_RADIUS):
         fig.canvas.flush_events()
 
         plt.pause(0.05)
+
+        fig_orca = node.orca.show_debug_map(fig_orca)
 
     plt.close(fig)
