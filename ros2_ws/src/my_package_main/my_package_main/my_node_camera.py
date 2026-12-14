@@ -23,14 +23,14 @@ WINDOW_NAME = "Camera - Suivi ArUco"
 WHEEL_OFFSET_X = 0.00  # Offset en millimètres dans le repère natif de l'ArUco robot
 WHEEL_OFFSET_Y = 0.00  # Offset en millimètres dans le repère natif de l'ArUco robot
 
-CAMERA_MATRIX = 1 / 3 * np.array([
-    [2.28765453e+03, 0.00000000, 1.90488413e+03],
-    [0.00000000, 2.29132838e+03, 1.11413392e+03],
+CAMERA_MATRIX = np.array([
+    [299.09164957, 0.00000000, 663.02164388],
+    [0.00000000, 317.14434287, 375.60283487],
     [0.00000000, 0.00000000, 1.00000000]
 ], dtype=np.float32)
 
 DIST_COEFFS = np.array(
-    [[0.17399552, -0.39706351, 0.00062571, -0.00082353, 0.19697345]],
+    [[0.11803874, 0.03911286, -0.06116122, 0.03280523, -0.02327662]],
     dtype=np.float32
 )
 
@@ -90,6 +90,7 @@ class CameraNode(Node):
         cap.set(cv2.CAP_PROP_EXPOSURE, 60)
         cap.set(cv2.CAP_PROP_GAIN, 150)
         cap.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+        cap.set(cv2.CAP_PROP_FOCUS, 10)
         self.get_logger().info(
             "Exposition:" + str(cv2.CAP_PROP_EXPOSURE) +
             "Auto:" + str(cv2.CAP_PROP_AUTO_EXPOSURE)
